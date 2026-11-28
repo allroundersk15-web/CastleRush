@@ -1,4 +1,4 @@
-import { ActionType, HeroAnimState, HeroPaletteId, WorldId } from './types';
+import { ActionType, HeroAnimState, HeroCharacterId, HeroPaletteId, WorldId } from './types';
 
 export interface WorldPalette {
   skyTop: string;
@@ -375,13 +375,43 @@ export function drawHero(
   time: number,
   invulnTimer: number,
   squashX: number,
-  squashY: number
+  squashY: number,
+  characterId: HeroCharacterId = 'knight_leo'
 ): void {
   if (invulnTimer > 0 && Math.floor(time * 20) % 2 === 0) return;
 
   const col = HERO_COLORS[paletteId];
   const cx = Math.round(x + 8);
   const by = Math.round(y + 18);
+
+  const isFemale =
+    characterId === 'valkyrie_aria' ||
+    characterId === 'mage_lyra' ||
+    characterId === 'ranger_zara';
+
+  const charHair =
+    characterId === 'valkyrie_aria'
+      ? '#facc15'
+      : characterId === 'mage_lyra'
+        ? '#c084fc'
+        : characterId === 'ranger_zara'
+          ? '#b45309'
+          : characterId === 'shadow_kael'
+            ? '#0f172a'
+            : col.hair;
+
+  const charTrim =
+    characterId === 'valkyrie_aria'
+      ? '#fde047'
+      : characterId === 'shadow_kael'
+        ? '#38bdf8'
+        : characterId === 'mage_lyra'
+          ? '#e879f9'
+          : characterId === 'paladin_rohan'
+            ? '#facc15'
+            : characterId === 'ranger_zara'
+              ? '#4ade80'
+              : col.accent;
 
   ctx.save();
   ctx.translate(cx, by);
@@ -391,10 +421,13 @@ export function drawHero(
   if (anim === 'slide') {
     px(ctx, -9, -9, 18, 8, '#161326');
     px(ctx, -8, -8, 16, 6, col.tunic);
-    px(ctx, 2, -10, 7, 6, col.skin);
-    px(ctx, 1, -11, 8, 3, col.headband);
-    px(ctx, 6, -8, 2, 2, '#161326'); // eye
-    px(ctx, -10, -4, 5, 4, '#ffffff'); // boot forward
+    px(ctx, 2, -10, 7, 6, characterId === 'paladin_rohan' ? '#cbd5e1' : col.skin);
+    px(ctx, 1, -11, 8, 3, characterId === 'shadow_kael' ? '#1e293b' : col.headband);
+    if (isFemale) {
+      px(ctx, -5, -10, 6, 3, charHair);
+    }
+    px(ctx, 6, -8, 2, 2, characterId === 'shadow_kael' ? '#38bdf8' : '#161326');
+    px(ctx, -10, -4, 5, 4, '#ffffff');
     ctx.restore();
     return;
   }
@@ -405,88 +438,251 @@ export function drawHero(
   }
 
   const runCycle = Math.floor(time * 12) % 4;
-  const bob = anim === 'run' ? (runCycle % 2 === 0 ? 0 : -1) : anim === 'idle' ? Math.round(Math.sin(time * 4)) : 0;
-
-  // Flowing headband tail
+  const bob =
+    anim === 'run'
+      ? runCycle % 2 === 0
+        ? 0
+        : -1
+      : anim === 'idle'
+        ? Math.round(Math.sin(time * 4))
+        : 0;
   const tailWave = Math.round(Math.sin(time * 16) * 1.5);
-  px(ctx, -10, -16 + bob + tailWave, 5, 3, col.headband);
-  px(ctx, -12, -15 + bob - tailWave, 3, 2, col.headband);
 
-  // Legs & oversized white boots
-  const leftLegX = anim === 'run' ? (runCycle === 0 ? -5 : runCycle === 2 ? 2 : -2) : anim === 'jump' ? -5 : -4;
-  const rightLegX = anim === 'run' ? (runCycle === 0 ? 2 : runCycle === 2 ? -5 : 1) : anim === 'jump' ? 2 : 1;
+  // Back accessories (ponytail, cape, cloak, scarf, wings, headband tail)
+  if (characterId === 'knight_leo') {
+    // Classic flowing headband tail
+    px(ctx, -10, -16 + bob + tailWave, 5, 3, col.headband);
+    px(ctx, -12, -15 + bob - tailWave, 3, 2, col.headband);
+  } else if (characterId === 'valkyrie_aria') {
+    // Small feathered wing + flowing golden high ponytail
+    px(ctx, -11, -13 + bob, 6, 4, '#f8fafc');
+    px(ctx, -12, -12 + bob + tailWave, 4, 2, '#fde047');
+    px(ctx, -11, -20 + bob + tailWave, 6, 4, '#161326');
+    px(ctx, -10, -19 + bob + tailWave, 5, 3, charHair);
+    px(ctx, -13, -17 + bob - tailWave, 4, 3, '#fde047');
+  } else if (characterId === 'shadow_kael') {
+    // Long flowing shinobi scarf
+    px(ctx, -11, -13 + bob + tailWave, 6, 3, col.headband);
+    px(ctx, -14, -12 + bob - tailWave, 4, 2, '#38bdf8');
+  } else if (characterId === 'mage_lyra') {
+    // Mystic flowing violet braid
+    px(ctx, -10, -16 + bob + tailWave, 4, 7, '#161326');
+    px(ctx, -9, -15 + bob + tailWave, 3, 6, charHair);
+    px(ctx, -9, -10 + bob + tailWave, 2, 2, '#fde047');
+  } else if (characterId === 'paladin_rohan') {
+    // Heroic royal knight cape
+    px(ctx, -11, -12 + bob, 6, 9, '#161326');
+    px(ctx, -10, -11 + bob + Math.max(0, tailWave), 5, 7, col.headband);
+    px(ctx, -10, -6 + bob + Math.max(0, tailWave), 5, 2, '#facc15');
+  } else if (characterId === 'ranger_zara') {
+    // Emerald forest ranger cloak
+    px(ctx, -11, -13 + bob, 6, 9, '#161326');
+    px(ctx, -10, -12 + bob + Math.max(0, tailWave), 5, 7, '#15803d');
+    px(ctx, -9, -11 + bob, 3, 4, '#22c55e');
+  }
+
+  // Legs & boots
+  const leftLegX =
+    anim === 'run'
+      ? runCycle === 0
+        ? -5
+        : runCycle === 2
+          ? 2
+          : -2
+      : anim === 'jump'
+        ? -5
+        : -4;
+  const rightLegX =
+    anim === 'run'
+      ? runCycle === 0
+        ? 2
+        : runCycle === 2
+          ? -5
+          : 1
+      : anim === 'jump'
+        ? 2
+        : 1;
   const leftLegY = anim === 'jump' ? -5 : -4;
   const rightLegY = anim === 'jump' ? -3 : -4;
 
-  // Boots outline + fill
+  const bootColor =
+    characterId === 'shadow_kael'
+      ? '#334155'
+      : characterId === 'paladin_rohan'
+        ? '#cbd5e1'
+        : characterId === 'ranger_zara'
+          ? '#78350f'
+          : '#f8fafc';
+
   px(ctx, leftLegX - 1, leftLegY - 1, 6, 5, '#161326');
-  px(ctx, leftLegX, leftLegY, 4, 3, '#f8fafc');
+  px(ctx, leftLegX, leftLegY, 4, 3, bootColor);
   px(ctx, rightLegX - 1, rightLegY - 1, 6, 5, '#161326');
-  px(ctx, rightLegX, rightLegY, 4, 3, '#f8fafc');
-  px(ctx, rightLegX + 2, rightLegY + 2, 2, 1, col.headband);
+  px(ctx, rightLegX, rightLegY, 4, 3, bootColor);
+  px(ctx, rightLegX + 2, rightLegY + 2, 2, 1, charTrim);
 
-  // Torso / tunic
+  // Torso / tunic / armor / robe
   px(ctx, -6, -12 + bob, 12, 9, '#161326');
-  px(ctx, -5, -11 + bob, 10, 7, col.tunic);
-  px(ctx, -5, -7 + bob, 10, 3, col.tunicShade);
-  // Belt + gold buckle
-  px(ctx, -5, -6 + bob, 10, 2, '#161326');
-  px(ctx, 0, -6 + bob, 3, 2, col.accent);
+  if (characterId === 'paladin_rohan') {
+    // Plated steel knight chestplate + palette crest
+    px(ctx, -5, -11 + bob, 10, 7, '#cbd5e1');
+    px(ctx, -5, -7 + bob, 10, 3, '#64748b');
+    px(ctx, -2, -10 + bob, 5, 5, col.tunic);
+    px(ctx, 0, -9 + bob, 2, 3, '#facc15');
+  } else if (characterId === 'shadow_kael') {
+    // Dark shinobi vest + glowing belt sash
+    px(ctx, -5, -11 + bob, 10, 7, '#1e293b');
+    px(ctx, -4, -10 + bob, 8, 4, col.tunicShade);
+    px(ctx, -5, -6 + bob, 10, 2, col.headband);
+    px(ctx, 0, -6 + bob, 3, 2, '#38bdf8');
+  } else if (characterId === 'mage_lyra') {
+    // Mystic sorceress robe with flared hem
+    px(ctx, -5, -11 + bob, 10, 8, col.tunic);
+    px(ctx, -6, -5 + bob, 12, 2, col.tunicShade);
+    px(ctx, -1, -11 + bob, 3, 7, '#c084fc');
+    px(ctx, 0, -6 + bob, 2, 2, '#fde047');
+  } else if (characterId === 'valkyrie_aria') {
+    // Valkyrie armored tunic + flared skirt hem
+    px(ctx, -5, -11 + bob, 10, 7, col.tunic);
+    px(ctx, -6, -6 + bob, 12, 3, col.headband);
+    px(ctx, -5, -7 + bob, 10, 2, '#161326');
+    px(ctx, 0, -7 + bob, 3, 2, '#fde047');
+  } else if (characterId === 'ranger_zara') {
+    // Agile forest ranger tunic + quiver strap
+    px(ctx, -5, -11 + bob, 10, 7, '#166534');
+    px(ctx, -5, -7 + bob, 10, 3, col.tunicShade);
+    px(ctx, -4, -11 + bob, 2, 6, '#92400e');
+    px(ctx, -5, -6 + bob, 10, 2, '#161326');
+    px(ctx, 0, -6 + bob, 3, 2, '#4ade80');
+  } else {
+    // Sir Leo classic hero tunic
+    px(ctx, -5, -11 + bob, 10, 7, col.tunic);
+    px(ctx, -5, -7 + bob, 10, 3, col.tunicShade);
+    px(ctx, -5, -6 + bob, 10, 2, '#161326');
+    px(ctx, 0, -6 + bob, 3, 2, col.accent);
+  }
 
-  // Head
+  // Head & Character-specific Hair / Helmet / Hat / Hood
   px(ctx, -6, -21 + bob, 12, 10, '#161326');
-  px(ctx, -5, -20 + bob, 10, 8, col.skin);
-  // Fluffy hair
-  px(ctx, -6, -22 + bob, 12, 4, col.hair);
-  px(ctx, -7, -20 + bob, 3, 5, col.hair);
-  px(ctx, 3, -22 + bob, 4, 2, col.hair);
-  // Bold headband
-  px(ctx, -6, -18 + bob, 12, 2, col.headband);
+  if (characterId === 'paladin_rohan') {
+    // Steel knight helmet + glowing visor + palette crest plume
+    px(ctx, -5, -20 + bob, 10, 8, '#e2e8f0');
+    px(ctx, -5, -15 + bob, 10, 3, '#94a3b8');
+    px(ctx, -1, -17 + bob, 6, 2, '#161326'); // visor slit
+    px(ctx, 1, -17 + bob, 3, 1, '#fde047'); // knight glint
+    // Plumed crest on top of helmet
+    px(ctx, -5, -24 + bob, 7, 3, '#161326');
+    px(ctx, -4, -23 + bob, 6, 2, col.headband);
+    px(ctx, -7, -23 + bob + tailWave, 3, 2, '#facc15');
+  } else if (characterId === 'shadow_kael') {
+    // Masked shinobi cowl
+    px(ctx, -5, -20 + bob, 10, 8, '#1e293b');
+    px(ctx, -2, -17 + bob, 7, 3, col.skin); // narrow eye band
+    px(ctx, -6, -22 + bob, 12, 3, '#0f172a');
+    px(ctx, -6, -19 + bob, 12, 2, col.headband);
+  } else {
+    // Human face
+    px(ctx, -5, -20 + bob, 10, 8, col.skin);
+    if (characterId === 'valkyrie_aria') {
+      // Golden bangs + winged tiara circlet
+      px(ctx, -6, -22 + bob, 12, 4, charHair);
+      px(ctx, -7, -20 + bob, 3, 6, charHair);
+      px(ctx, 2, -21 + bob, 4, 3, '#fde047');
+      px(ctx, -6, -19 + bob, 12, 2, '#facc15'); // tiara band
+      px(ctx, 1, -22 + bob, 3, 3, col.headband); // tiara gem
+    } else if (characterId === 'mage_lyra') {
+      // Pointed wizard hat + soft lavender bangs
+      px(ctx, -6, -20 + bob, 12, 3, charHair);
+      px(ctx, -7, -18 + bob, 3, 5, charHair);
+      // Hat brim
+      px(ctx, -8, -22 + bob, 16, 3, '#161326');
+      px(ctx, -7, -21 + bob, 14, 2, col.tunic);
+      // Pointed hat cone
+      px(ctx, -5, -26 + bob, 9, 4, '#161326');
+      px(ctx, -4, -25 + bob, 7, 3, col.tunic);
+      px(ctx, -6, -28 + bob, 6, 3, col.tunicShade);
+      px(ctx, -1, -24 + bob, 2, 2, '#fde047'); // star emblem
+    } else if (characterId === 'ranger_zara') {
+      // Ranger hood + side-swept auburn hair
+      px(ctx, -6, -22 + bob, 12, 4, '#15803d');
+      px(ctx, -7, -21 + bob, 4, 8, '#166534');
+      px(ctx, -3, -20 + bob, 8, 2, charHair);
+      px(ctx, 3, -19 + bob, 3, 3, charHair);
+      px(ctx, -6, -22 + bob, 12, 1, '#4ade80');
+    } else {
+      // Sir Leo spiky hair + headband
+      px(ctx, -6, -22 + bob, 12, 4, col.hair);
+      px(ctx, -7, -20 + bob, 3, 5, col.hair);
+      px(ctx, 3, -22 + bob, 4, 2, col.hair);
+      px(ctx, -6, -18 + bob, 12, 2, col.headband);
+    }
+  }
 
-  // Expressive eyes
+  // Expressive eyes (skipped for closed-visor Paladin unless dizzy/victory)
   if (anim === 'hit' || anim === 'comicFail') {
-    // X-eyes comic dizzy face
-    px(ctx, -1, -15 + bob, 2, 2, '#161326');
-    px(ctx, 3, -15 + bob, 2, 2, '#161326');
-    px(ctx, 0, -13 + bob, 3, 1, '#dc2626');
-    // Spinning dizzy stars above head
+    if (characterId !== 'paladin_rohan') {
+      px(ctx, -1, -15 + bob, 2, 2, '#161326');
+      px(ctx, 3, -15 + bob, 2, 2, '#161326');
+      px(ctx, 0, -13 + bob, 3, 1, '#dc2626');
+    }
     const starX = Math.cos(time * 12) * 6;
-    px(ctx, starX - 1, -26, 3, 3, '#fde047');
-    px(ctx, -starX - 1, -25, 2, 2, '#ffffff');
+    px(ctx, starX - 1, -27, 3, 3, '#fde047');
+    px(ctx, -starX - 1, -26, 2, 2, '#ffffff');
   } else if (anim === 'victory') {
-    // Happy eyes + raised fist
-    px(ctx, 0, -16 + bob, 2, 1, '#161326');
-    px(ctx, 3, -16 + bob, 2, 1, '#161326');
+    if (characterId !== 'paladin_rohan') {
+      px(ctx, 0, -16 + bob, 2, 1, '#161326');
+      px(ctx, 3, -16 + bob, 2, 1, '#161326');
+    }
     px(ctx, 5, -24 + bob, 5, 5, '#161326');
     px(ctx, 6, -23 + bob, 3, 3, '#ffffff');
-  } else {
-    // Crisp dark eyes with white glint
+  } else if (characterId === 'shadow_kael') {
+    // Glowing cyan ninja eyes
+    px(ctx, 0, -16 + bob, 2, 2, '#38bdf8');
+    px(ctx, 3, -16 + bob, 2, 2, '#38bdf8');
+  } else if (characterId !== 'paladin_rohan') {
     px(ctx, 0, -16 + bob, 2, 3, '#161326');
     px(ctx, 3, -16 + bob, 2, 3, '#161326');
     px(ctx, 0, -16 + bob, 1, 1, '#ffffff');
     px(ctx, 3, -16 + bob, 1, 1, '#ffffff');
+    if (isFemale) {
+      // Cute rosy cheek pixel for female heroes
+      px(ctx, -2, -14 + bob, 1, 1, '#fb7185');
+      px(ctx, 4, -14 + bob, 1, 1, '#fb7185');
+    }
   }
 
-  // Oversized expressive white gloves + action visuals
+  // Gloves & Character-Themed Weapon Slash / Action Visuals
   if (anim === 'push') {
     px(ctx, 5, -12 + bob, 6, 6, '#161326');
     px(ctx, 6, -11 + bob, 4, 4, '#ffffff');
   } else if (anim === 'freeze') {
-    // Raising glowing cyan time-watch
     px(ctx, 4, -18 + bob, 6, 6, '#161326');
-    px(ctx, 5, -17 + bob, 4, 4, '#38bdf8');
+    px(ctx, 5, -17 + bob, 4, 4, characterId === 'mage_lyra' ? '#c084fc' : '#38bdf8');
     px(ctx, 6, -16 + bob, 2, 2, '#ffffff');
   } else if (anim === 'attack') {
-    // Sword slash arc!
+    const slashOuter =
+      characterId === 'shadow_kael'
+        ? '#38bdf8'
+        : characterId === 'mage_lyra'
+          ? '#c084fc'
+          : characterId === 'ranger_zara'
+            ? '#4ade80'
+            : characterId === 'paladin_rohan'
+              ? '#f97316'
+              : '#fef08a';
+    const slashInner =
+      characterId === 'valkyrie_aria'
+        ? '#facc15'
+        : characterId === 'paladin_rohan'
+          ? '#fde047'
+          : '#38bdf8';
     px(ctx, 5, -12 + bob, 5, 5, '#ffffff');
-    px(ctx, 9, -18 + bob, 14, 3, '#fef08a');
+    px(ctx, 9, -18 + bob, 14, 3, slashOuter);
     px(ctx, 13, -15 + bob, 12, 4, '#ffffff');
-    px(ctx, 10, -11 + bob, 13, 3, '#38bdf8');
+    px(ctx, 10, -11 + bob, 13, 3, slashInner);
   } else {
-    // Swinging glove
     const armOffset = anim === 'run' ? (runCycle % 2 === 0 ? 1 : -2) : 0;
     px(ctx, 3 + armOffset, -10 + bob, 5, 5, '#161326');
-    px(ctx, 4 + armOffset, -9 + bob, 3, 3, '#ffffff');
+    px(ctx, 4 + armOffset, -9 + bob, 3, 3, characterId === 'shadow_kael' ? '#475569' : '#ffffff');
   }
 
   ctx.restore();

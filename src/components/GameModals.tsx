@@ -1,9 +1,12 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { drawHero } from '../game/sprites';
 import { STAGES } from '../game/stages';
 import {
   ChallengeId,
   GameMode,
+  HERO_CHARACTERS,
   HERO_PALETTES,
+  HeroCharacterId,
   HeroPaletteId,
   POWER_UPS,
   PowerUpId,
@@ -542,85 +545,315 @@ export const GameModesModal: React.FC<GameModesModalProps> = ({
 };
 
 // ============================================================================
-// 3. HERO SKINS & SECRETS MODAL
+// 3. HERO SKINS MODAL (CHARACTERS + HERO COLORS SUBPARTS)
 // ============================================================================
+interface HeroSpritePreviewProps {
+  paletteId: HeroPaletteId;
+  characterId: HeroCharacterId;
+  animated?: boolean;
+}
+
+const HeroSpritePreview: React.FC<HeroSpritePreviewProps> = ({
+  paletteId,
+  characterId,
+  animated = true,
+}) => {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    canvas.width = 40;
+    canvas.height = 40;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    let raf = 0;
+    const renderFrame = (now: number) => {
+      const t = animated ? now / 1000 : 0.25;
+      ctx.imageSmoothingEnabled = false;
+      ctx.clearRect(0, 0, 40, 40);
+      // Subtle floor shadow
+      ctx.fillStyle = 'rgba(0,0,0,0.4)';
+      ctx.fillRect(11, 33, 18, 3);
+      drawHero(ctx, 12, 16, 1, animated ? 'run' : 'idle', paletteId, t, 0, 1, 1, characterId);
+      if (animated) {
+        raf = window.requestAnimationFrame(renderFrame);
+      }
+    };
+    raf = window.requestAnimationFrame(renderFrame);
+    return () => window.cancelAnimationFrame(raf);
+  }, [paletteId, characterId, animated]);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      width={40}
+      height={40}
+      className="w-12 h-12 pixelated shrink-0 bg-[#0c1327] border-2 border-[#2a3b66]"
+    />
+  );
+};
+
 interface SkinsModalProps {
   save: SaveData;
   onSelectPalette: (palette: HeroPaletteId) => void;
+  onSelectCharacter: (character: HeroCharacterId) => void;
+  onBuyCharacter: (character: HeroCharacterId) => void;
   onClose: () => void;
 }
 
-export const SkinsModal: React.FC<SkinsModalProps> = ({ save, onSelectPalette, onClose }) => {
+export const SkinsModal: React.FC<SkinsModalProps> = ({
+  save,
+  onSelectPalette,
+  onSelectCharacter,
+  onBuyCharacter,
+  onClose,
+}) => {
+  const [subTab, setSubTab] = useState<'characters' | 'colors'>('characters');
+  const [genderFilter, setGenderFilter] = useState<'all' | 'Male' | 'Female'>('all');
   const tokenCount = save.secretButtonsCollected.length;
+
+  const filteredCharacters = HERO_CHARACTERS.filter(
+    (ch) => genderFilter === 'all' || ch.gender === genderFilter
+  );
 
   return (
     <div className="fixed inset-0 z-50 bg-black/78 flex items-center justify-center p-3 sm:p-5">
-      <div className="pixel-panel w-full max-w-lg max-h-[90dvh] flex flex-col">
-        <div className="flex items-center justify-between px-4 py-3 border-b-2 border-[#2a395e]">
-          <h2 className="font-pixel text-base sm:text-lg text-emerald-300">Hero Skins & Secrets</h2>
+      <div className="pixel-panel w-full max-w-2xl max-h-[90dvh] flex flex-col">
+        <div className="flex items-center justify-between gap-2 px-4 py-3 border-b-2 border-[#2a395e]">
+          <div className="flex items-center gap-3 min-w-0">
+            <h2 className="font-pixel text-base sm:text-lg text-emerald-300 truncate">
+              Hero Skins
+            </h2>
+            <span className="flex items-center gap-1 font-pixel text-xs text-amber-300 shrink-0">
+              <PixelCoinIcon className="w-4 h-4" />
+              {save.coins}
+            </span>
+          </div>
           <button
             type="button"
             onClick={onClose}
-            className="pixel-btn px-3 py-1 text-xs font-pixel text-slate-200 cursor-pointer"
+            className="pixel-btn px-3 py-1 text-xs font-pixel text-slate-200 cursor-pointer shrink-0"
           >
             Back
           </button>
         </div>
 
-        <div className="p-4 overflow-y-auto pixel-scroll flex flex-col gap-4">
-          <div className="flex items-center justify-between text-xs font-mono-ui text-slate-200 pb-2 border-b border-[#243254]">
-            <span className="flex items-center gap-1.5">
-              <PixelButtonTokenIcon found className="w-4 h-4" />
-              Secret Buttons Found: <strong>{tokenCount}/10</strong>
-            </span>
-            <span>
-              Royal Chickens Met: <strong>{save.chickensFound.length}/7</strong>
-            </span>
-          </div>
+        {/* Subpart Tabs: Characters | Hero Colors */}
+        <div className="grid grid-cols-2 border-b-2 border-[#2a395e] bg-[#0e162c]">
+          <button
+            type="button"
+            onClick={() => setSubTab('characters')}
+            className={`py-2.5 text-xs sm:text-sm font-pixel cursor-pointer border-r border-[#2a395e] transition-colors ${
+              subTab === 'characters'
+                ? 'bg-[#1d315d] text-amber-300 border-b-2 border-b-amber-400'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            Characters ({save.unlockedCharacters.length}/{HERO_CHARACTERS.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setSubTab('colors')}
+            className={`py-2.5 text-xs sm:text-sm font-pixel cursor-pointer transition-colors ${
+              subTab === 'colors'
+                ? 'bg-[#1d315d] text-emerald-300 border-b-2 border-b-emerald-400'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            Hero Colors ({HERO_PALETTES.filter((p) => tokenCount >= p.unlockRequirement).length}/
+            {HERO_PALETTES.length})
+          </button>
+        </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {HERO_PALETTES.map((pal) => {
-              const unlocked = tokenCount >= pal.unlockRequirement;
-              const equipped = save.selectedPalette === pal.id;
-              return (
-                <button
-                  key={pal.id}
-                  type="button"
-                  disabled={!unlocked}
-                  onClick={() => onSelectPalette(pal.id)}
-                  className={`p-3 border-2 text-left flex flex-col justify-between gap-2 ${
-                    equipped
-                      ? 'bg-[#1f3059] border-amber-400'
-                      : unlocked
-                        ? 'bg-[#17213d] border-[#3d5285] hover:border-slate-300 cursor-pointer'
-                        : 'bg-[#0f162b] border-[#25314d] opacity-60 cursor-not-allowed'
-                  }`}
-                >
-                  <div>
-                    <div className="flex items-center justify-between gap-2 mb-2">
-                      <span className="font-pixel text-xs text-white">{pal.name}</span>
-                      <div className="flex gap-1" aria-hidden="true">
-                        <span className="w-3.5 h-3.5 border border-black" style={{ background: pal.primary }} />
-                        <span className="w-3.5 h-3.5 border border-black" style={{ background: pal.tunic }} />
-                        <span className="w-3.5 h-3.5 border border-black" style={{ background: pal.accent }} />
+        <div className="p-4 overflow-y-auto pixel-scroll flex flex-col gap-3">
+          {subTab === 'characters' ? (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#243254]">
+                <span className="text-[11px] font-mono-ui text-slate-300">
+                  Male &amp; Female heroes with unique combat &amp; movement abilities.
+                </span>
+                <div className="flex items-center gap-1.5">
+                  {(['all', 'Male', 'Female'] as const).map((g) => (
+                    <button
+                      key={g}
+                      type="button"
+                      onClick={() => setGenderFilter(g)}
+                      className={`px-2.5 py-1 text-[10px] font-pixel border cursor-pointer ${
+                        genderFilter === g
+                          ? 'bg-[#253c70] border-amber-400 text-amber-200'
+                          : 'bg-[#121c36] border-[#2e406d] text-slate-300 hover:border-slate-400'
+                      }`}
+                    >
+                      {g === 'all' ? 'All' : g}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {filteredCharacters.map((ch) => {
+                  const unlocked = save.unlockedCharacters.includes(ch.id);
+                  const equipped = save.selectedCharacter === ch.id;
+                  const canAfford = save.coins >= ch.cost;
+
+                  return (
+                    <div
+                      key={ch.id}
+                      className={`p-3 border-2 flex flex-col justify-between gap-2.5 ${
+                        equipped
+                          ? 'bg-[#1e3159] border-amber-400'
+                          : unlocked
+                            ? 'bg-[#16213e] border-[#3a4f82]'
+                            : 'bg-[#10182e] border-[#273558]'
+                      }`}
+                    >
+                      <div className="flex items-start gap-3">
+                        <HeroSpritePreview
+                          paletteId={save.selectedPalette}
+                          characterId={ch.id}
+                          animated={equipped || unlocked}
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-1.5">
+                            <span className="font-pixel text-xs sm:text-sm text-white truncate">
+                              {ch.name}
+                            </span>
+                            <span
+                              className={`font-pixel text-[10px] shrink-0 ${
+                                ch.gender === 'Female' ? 'text-pink-300' : 'text-sky-300'
+                              }`}
+                            >
+                              {ch.gender}
+                            </span>
+                          </div>
+                          <div className="text-[10px] font-mono-ui text-slate-400 mb-1">
+                            {ch.role}
+                          </div>
+                          <div
+                            className="text-[11px] font-pixel leading-tight"
+                            style={{ color: ch.accent }}
+                          >
+                            {ch.abilityName}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="text-[11px] font-mono-ui text-slate-200 leading-snug bg-[#0c1327] px-2.5 py-1.5 border border-[#243359]">
+                        {ch.abilitySummary}
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 pt-0.5">
+                        <span className="text-[10px] font-mono-ui text-slate-400 truncate">
+                          {ch.cost === 0 ? 'Starter Hero' : `${ch.cost} Coins`}
+                        </span>
+
+                        {equipped ? (
+                          <span className="font-pixel text-[11px] text-amber-300">EQUIPPED</span>
+                        ) : unlocked ? (
+                          <button
+                            type="button"
+                            onClick={() => onSelectCharacter(ch.id)}
+                            className="pixel-btn px-3 py-1.5 text-[11px] font-pixel text-emerald-200 cursor-pointer whitespace-nowrap"
+                          >
+                            SELECT
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={!canAfford}
+                            onClick={() => onBuyCharacter(ch.id)}
+                            className={`px-3 py-1.5 text-[11px] font-pixel flex items-center gap-1 whitespace-nowrap ${
+                              canAfford
+                                ? 'pixel-btn-amber text-[#161326] cursor-pointer'
+                                : 'pixel-btn text-slate-400 opacity-60 cursor-not-allowed'
+                            }`}
+                          >
+                            <PixelCoinIcon className="w-3.5 h-3.5" />
+                            <span>BUY {ch.cost}</span>
+                          </button>
+                        )}
                       </div>
                     </div>
-                    <p className="text-[11px] font-mono-ui text-slate-300">{pal.description}</p>
-                  </div>
+                  );
+                })}
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="flex items-center justify-between text-xs font-mono-ui text-slate-200 pb-2 border-b border-[#243254]">
+                <span className="flex items-center gap-1.5">
+                  <PixelButtonTokenIcon found className="w-4 h-4" />
+                  Secret Buttons Found: <strong>{tokenCount}/10</strong>
+                </span>
+                <span>
+                  Royal Chickens Met: <strong>{save.chickensFound.length}/7</strong>
+                </span>
+              </div>
 
-                  <div className="text-[11px] font-pixel pt-1">
-                    {equipped ? (
-                      <span className="text-amber-300">EQUIPPED</span>
-                    ) : unlocked ? (
-                      <span className="text-emerald-300">TAP TO EQUIP</span>
-                    ) : (
-                      <span className="text-slate-400">NEED {pal.unlockRequirement} TOKENS</span>
-                    )}
-                  </div>
-                </button>
-              );
-            })}
-          </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {HERO_PALETTES.map((pal) => {
+                  const unlocked = tokenCount >= pal.unlockRequirement;
+                  const equipped = save.selectedPalette === pal.id;
+                  return (
+                    <button
+                      key={pal.id}
+                      type="button"
+                      disabled={!unlocked}
+                      onClick={() => onSelectPalette(pal.id)}
+                      className={`p-3 border-2 text-left flex items-center gap-3 ${
+                        equipped
+                          ? 'bg-[#1f3059] border-amber-400'
+                          : unlocked
+                            ? 'bg-[#17213d] border-[#3d5285] hover:border-slate-300 cursor-pointer'
+                            : 'bg-[#0f162b] border-[#25314d] opacity-60 cursor-not-allowed'
+                      }`}
+                    >
+                      <HeroSpritePreview
+                        paletteId={pal.id}
+                        characterId={save.selectedCharacter}
+                        animated={equipped}
+                      />
+                      <div className="flex-1 min-w-0 flex flex-col justify-between gap-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-pixel text-xs text-white truncate">{pal.name}</span>
+                          <div className="flex gap-1 shrink-0" aria-hidden="true">
+                            <span
+                              className="w-3 h-3 border border-black"
+                              style={{ background: pal.primary }}
+                            />
+                            <span
+                              className="w-3 h-3 border border-black"
+                              style={{ background: pal.tunic }}
+                            />
+                            <span
+                              className="w-3 h-3 border border-black"
+                              style={{ background: pal.accent }}
+                            />
+                          </div>
+                        </div>
+                        <p className="text-[11px] font-mono-ui text-slate-300 leading-snug">
+                          {pal.description}
+                        </p>
+                        <div className="text-[11px] font-pixel pt-0.5">
+                          {equipped ? (
+                            <span className="text-amber-300">EQUIPPED</span>
+                          ) : unlocked ? (
+                            <span className="text-emerald-300">TAP TO EQUIP</span>
+                          ) : (
+                            <span className="text-slate-400">
+                              NEED {pal.unlockRequirement} TOKENS
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          )}
         </div>
       </div>
     </div>

@@ -46,12 +46,12 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
     const draw = (now: number) => {
       if (start === null) start = now;
       const t = Math.max(0, (now - start) / 1000);
-      renderTitleDiorama(ctx, t, save.selectedPalette);
+      renderTitleDiorama(ctx, t, save.selectedPalette, save.selectedCharacter);
       raf = window.requestAnimationFrame(draw);
     };
     raf = window.requestAnimationFrame(draw);
     return () => window.cancelAnimationFrame(raf);
-  }, [save.selectedPalette]);
+  }, [save.selectedPalette, save.selectedCharacter]);
 
   const currentStage = getStageByIndex(save.unlockedStageIndex);
   const completedCount = Object.values(save.stageRecords).filter((r) => r.completed).length;

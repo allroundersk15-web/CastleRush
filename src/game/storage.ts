@@ -1,5 +1,7 @@
 import {
   ChallengeId,
+  HERO_CHARACTERS,
+  HeroCharacterId,
   HeroPaletteId,
   Medal,
   POWER_UPS,
@@ -24,9 +26,11 @@ export const DEFAULT_SETTINGS: SettingsData = {
   buttonPosition: 'right',
 };
 
+const DEFAULT_UNLOCKED_CHARACTERS: HeroCharacterId[] = ['knight_leo', 'valkyrie_aria'];
+
 export function createDefaultSave(): SaveData {
   return {
-    version: 2,
+    version: 3,
     coins: 0,
     ownedPowerUps: [],
     enabledPowerUps: [],
@@ -35,6 +39,8 @@ export function createDefaultSave(): SaveData {
     secretButtonsCollected: [],
     chickensFound: [],
     selectedPalette: 'classic',
+    selectedCharacter: 'knight_leo',
+    unlockedCharacters: [...DEFAULT_UNLOCKED_CHARACTERS],
     endlessBestDistance: 0,
     endlessBestStars: 0,
     challengesCompleted: {
@@ -66,15 +72,40 @@ const VALID_POWERUPS: PowerUpId[] = [
   'freeze_plus',
 ];
 
+const VALID_CHARACTERS: HeroCharacterId[] = [
+  'knight_leo',
+  'valkyrie_aria',
+  'shadow_kael',
+  'mage_lyra',
+  'paladin_rohan',
+  'ranger_zara',
+];
+
 export function loadSaveData(): SaveData {
   try {
     const raw =
       window.localStorage.getItem(STORAGE_KEY) ?? window.localStorage.getItem('one_button_save_v1');
-    if (!raw) return createDefaultSave();
+    if (!raw) {
+      const initial = createDefaultSave();
+      persistSaveData(initial);
+      return initial;
+    }
     const parsed = JSON.parse(raw) as Partial<SaveData>;
     const defaults = createDefaultSave();
-    return {
-      version: 2,
+    const savedUnlocked = Array.isArray(parsed.unlockedCharacters)
+      ? parsed.unlockedCharacters.filter((x): x is HeroCharacterId =>
+          VALID_CHARACTERS.includes(x as HeroCharacterId)
+        )
+      : [];
+    const unlockedCharacters = Array.from(
+      new Set<HeroCharacterId>([...DEFAULT_UNLOCKED_CHARACTERS, ...savedUnlocked])
+    );
+    const parsedChar = parsed.selectedCharacter as HeroCharacterId | undefined;
+    const selectedCharacter: HeroCharacterId =
+      parsedChar && unlockedCharacters.includes(parsedChar) ? parsedChar : 'knight_leo';
+
+    const hydrated: SaveData = {
+      version: 3,
       coins: typeof parsed.coins === 'number' && parsed.coins >= 0 ? Math.floor(parsed.coins) : 0,
       ownedPowerUps: Array.isArray(parsed.ownedPowerUps)
         ? parsed.ownedPowerUps.filter((x): x is PowerUpId => VALID_POWERUPS.includes(x as PowerUpId))
@@ -105,6 +136,8 @@ export function loadSaveData(): SaveData {
         parsed.selectedPalette === 'mint'
           ? parsed.selectedPalette
           : 'classic',
+      selectedCharacter,
+      unlockedCharacters,
       endlessBestDistance:
         typeof parsed.endlessBestDistance === 'number'
           ? Math.max(0, Math.floor(parsed.endlessBestDistance))
@@ -123,6 +156,8 @@ export function loadSaveData(): SaveData {
         ...(parsed.settings && typeof parsed.settings === 'object' ? parsed.settings : {}),
       },
     };
+    persistSaveData(hydrated);
+    return hydrated;
   } catch {
     return createDefaultSave();
   }
@@ -270,6 +305,35 @@ export function updatePalette(save: SaveData, palette: HeroPaletteId): SaveData 
   const updated: SaveData = { ...save, selectedPalette: palette };
   persistSaveData(updated);
   return updated;
+}
+
+export function updateCharacter(save: SaveData, characterId: HeroCharacterId): SaveData {
+  if (!save.unlockedCharacters.includes(characterId)) return save;
+  const updated: SaveData = { ...save, selectedCharacter: characterId };
+  persistSaveData(updated);
+  return updated;
+}
+
+export function purchaseCharacter(
+  save: SaveData,
+  characterId: HeroCharacterId
+): { updated: SaveData; success: boolean } {
+  const meta = HERO_CHARACTERS.find((c) => c.id === characterId);
+  if (!meta) return { updated: save, success: false };
+  if (save.unlockedCharacters.includes(characterId)) {
+    const updated = updateCharacter(save, characterId);
+    return { updated, success: true };
+  }
+  if (save.coins < meta.cost) return { updated: save, success: false };
+
+  const updated: SaveData = {
+    ...save,
+    coins: save.coins - meta.cost,
+    unlockedCharacters: [...save.unlockedCharacters, characterId],
+    selectedCharacter: characterId,
+  };
+  persistSaveData(updated);
+  return { updated, success: true };
 }
 
 export function updateSettings(save: SaveData, patch: Partial<SettingsData>): SaveData {

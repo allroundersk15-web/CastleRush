@@ -21,17 +21,21 @@ import {
   addCoinsToSave,
   clearSaveData,
   loadSaveData,
+  persistSaveData,
+  purchaseCharacter,
   purchasePowerUp,
   recordChickenFound,
   recordEndlessRun,
   recordStageClear,
   togglePowerUp,
+  updateCharacter,
   updatePalette,
   updateSettings,
 } from './game/storage';
 import {
   ChallengeId,
   GameMode,
+  HeroCharacterId,
   HeroPaletteId,
   HudSnapshot,
   PowerUpId,
@@ -82,13 +86,42 @@ export default function App() {
 
   const { isFullscreen, notice, clearNotice, toggleFullscreen } = useFullscreen();
 
-  // Sync audio, palette, and active power-ups immediately
+  // Persist full save state to localStorage on every update & before page close
+  useEffect(() => {
+    persistSaveData(save);
+  }, [save]);
+
+  useEffect(() => {
+    const flushSave = () => {
+      let latest = saveRef.current;
+      const unbanked = engineRef.current?.collectPendingCoins() ?? 0;
+      if (unbanked > 0) {
+        latest = addCoinsToSave(latest, unbanked);
+        saveRef.current = latest;
+      } else {
+        persistSaveData(latest);
+      }
+    };
+    window.addEventListener('beforeunload', flushSave);
+    window.addEventListener('pagehide', flushSave);
+    return () => {
+      window.removeEventListener('beforeunload', flushSave);
+      window.removeEventListener('pagehide', flushSave);
+    };
+  }, []);
+
+  // Sync audio, palette, character, and active power-ups immediately
   useEffect(() => {
     audioManager.applySettings(save.settings);
     if (engineRef.current) {
-      engineRef.current.updateConfig(save.settings, save.selectedPalette, save.enabledPowerUps);
+      engineRef.current.updateConfig(
+        save.settings,
+        save.selectedPalette,
+        save.selectedCharacter,
+        save.enabledPowerUps
+      );
     }
-  }, [save.settings, save.selectedPalette, save.enabledPowerUps]);
+  }, [save.settings, save.selectedPalette, save.selectedCharacter, save.enabledPowerUps]);
 
   // Title music when on title screen
   useEffect(() => {
@@ -124,6 +157,7 @@ export default function App() {
       activeStage,
       saveRef.current.settings,
       saveRef.current.selectedPalette,
+      saveRef.current.selectedCharacter,
       saveRef.current.enabledPowerUps,
       activeMode,
       {
@@ -318,6 +352,21 @@ export default function App() {
     setSave((prev) => updatePalette(prev, pal));
   }, []);
 
+  const handleSelectCharacter = useCallback((charId: HeroCharacterId) => {
+    audioManager.unlock();
+    audioManager.playUiClick();
+    setSave((prev) => updateCharacter(prev, charId));
+  }, []);
+
+  const handleBuyCharacter = useCallback((charId: HeroCharacterId) => {
+    const { updated, success } = purchaseCharacter(saveRef.current, charId);
+    if (success) {
+      audioManager.unlock();
+      audioManager.playBuy();
+      setSave(updated);
+    }
+  }, []);
+
   const handleResetSave = useCallback(() => {
     audioManager.playUiClick();
     setSave(clearSaveData());
@@ -325,6 +374,11 @@ export default function App() {
 
   const handleExitToTitle = useCallback(() => {
     audioManager.playUiClick();
+    // Bank any coins collected so far in the stage to localStorage before exiting!
+    const unbanked = engineRef.current?.collectPendingCoins() ?? 0;
+    if (unbanked > 0) {
+      setSave((prev) => addCoinsToSave(prev, unbanked));
+    }
     setReturnModalAfterOverlay(null);
     setModal(null);
     setScreen('title');
@@ -487,6 +541,8 @@ export default function App() {
         <SkinsModal
           save={save}
           onSelectPalette={handleSelectPalette}
+          onSelectCharacter={handleSelectCharacter}
+          onBuyCharacter={handleBuyCharacter}
           onClose={() => {
             audioManager.playUiClick();
             setModal(null);

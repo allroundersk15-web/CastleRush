@@ -27,6 +27,7 @@ import {
   EnvironmentZoneDef,
   GameMode,
   HeroAnimState,
+  HeroCharacterId,
   HeroPaletteId,
   HudSnapshot,
   Medal,
@@ -275,6 +276,8 @@ export class OneButtonEngine {
   private challengeId?: ChallengeId;
   private settings: SettingsData;
   private palette: HeroPaletteId = 'classic';
+  private character: HeroCharacterId = 'knight_leo';
+  private zaraCoinParity = 0;
   private enabledPowerUps: PowerUpId[] = [];
 
   private rafId: number | null = null;
@@ -378,6 +381,7 @@ export class OneButtonEngine {
     stage: StageDefinition,
     settings: SettingsData,
     palette: HeroPaletteId,
+    character: HeroCharacterId,
     enabledPowerUps: PowerUpId[],
     mode: GameMode,
     callbacks: EngineCallbacks,
@@ -393,6 +397,7 @@ export class OneButtonEngine {
     this.stage = stage;
     this.settings = settings;
     this.palette = palette;
+    this.character = character;
     this.enabledPowerUps = enabledPowerUps;
     this.mode = mode;
     this.challengeId = challengeId;
@@ -404,10 +409,12 @@ export class OneButtonEngine {
   public updateConfig(
     settings: SettingsData,
     palette: HeroPaletteId,
+    character: HeroCharacterId,
     enabledPowerUps: PowerUpId[]
   ): void {
     this.settings = settings;
     this.palette = palette;
+    this.character = character;
     this.enabledPowerUps = enabledPowerUps;
     const newMax = this.getConfiguredMaxCombatHp();
     if (newMax !== this.hero.maxCombatHp) {
@@ -420,9 +427,17 @@ export class OneButtonEngine {
     this.pushHud(true);
   }
 
+  public collectPendingCoins(): number {
+    if (this.finished || this.failed) return 0;
+    const coins = this.stageCoins;
+    this.stageCoins = 0;
+    return coins;
+  }
+
   private getConfiguredMaxCombatHp(): number {
     if (this.challengeId === 'one_life') return 30;
-    return 150 + (this.hasPowerUp('vitality_boost') ? 75 : 0);
+    const leoBonus = this.character === 'knight_leo' ? 30 : 0;
+    return 150 + leoBonus + (this.hasPowerUp('vitality_boost') ? 75 : 0);
   }
 
   private hasPowerUp(id: PowerUpId): boolean {
@@ -1091,7 +1106,7 @@ export class OneButtonEngine {
     }
 
     this.inputBufferTimer = 0;
-    this.actionCooldownTimer = ACTION_COOLDOWN;
+    this.actionCooldownTimer = this.character === 'shadow_kael' ? 0.1 : ACTION_COOLDOWN;
 
     switch (cand.actionType) {
       case 'JUMP':
@@ -1121,7 +1136,8 @@ export class OneButtonEngine {
   private executeJump(markerId?: string): void {
     const marker = this.stage.jumpMarkers.find((m) => m.id === markerId);
     const boost = marker?.boost ?? 1.0;
-    this.hero.vy = JUMP_VY * boost;
+    const ariaJumpMult = this.character === 'valkyrie_aria' ? 1.12 : 1.0;
+    this.hero.vy = JUMP_VY * boost * ariaJumpMult;
     this.hero.grounded = false;
     this.hero.coyoteTimer = 0;
     this.hero.anim = 'jump';
@@ -1144,9 +1160,10 @@ export class OneButtonEngine {
   }
 
   private executeFreeze(): void {
-    this.freezeTimer = this.hasPowerUp('freeze_plus')
+    const baseFreeze = this.hasPowerUp('freeze_plus')
       ? EXTENDED_FREEZE_DURATION
       : BASE_FREEZE_DURATION;
+    this.freezeTimer = baseFreeze + (this.character === 'mage_lyra' ? 1.2 : 0);
     if (this.freezesRemaining !== null) {
       this.freezesRemaining = Math.max(0, this.freezesRemaining - 1);
     }
@@ -1154,13 +1171,31 @@ export class OneButtonEngine {
     this.hero.animLockTimer = 0.28;
     audioManager.playFreeze();
     this.vibrate(22);
-    this.triggerFlash('#38bdf8', 0.14);
+    this.triggerFlash(this.character === 'mage_lyra' ? '#c084fc' : '#38bdf8', 0.14);
     this.spawnParticles(this.hero.x + 8, this.hero.y + 8, '#7dd3fc', 14, 90);
+
+    // Lyra's Chrono Magic: restores +15 Combat HP on every Time Freeze!
+    if (this.character === 'mage_lyra' && this.hero.combatHp < this.hero.maxCombatHp) {
+      const before = this.hero.combatHp;
+      this.hero.combatHp = Math.min(this.hero.maxCombatHp, this.hero.combatHp + 15);
+      const healed = this.hero.combatHp - before;
+      if (healed > 0) {
+        this.spawnParticles(this.hero.x + 8, this.hero.y + 6, '#4ade80', 10, 75);
+        this.floatingTexts.push({
+          x: this.hero.x - 4,
+          y: this.hero.y - 26,
+          text: `+${healed} HP`,
+          color: '#4ade80',
+          life: 0.9,
+        });
+      }
+    }
+
     this.floatingTexts.push({
       x: this.hero.x,
       y: this.hero.y - 16,
-      text: 'TIME FROZEN!',
-      color: '#7dd3fc',
+      text: this.character === 'mage_lyra' ? 'CHRONO FREEZE!' : 'TIME FROZEN!',
+      color: this.character === 'mage_lyra' ? '#e879f9' : '#7dd3fc',
       life: 0.9,
     });
   }
@@ -1448,7 +1483,9 @@ export class OneButtonEngine {
   }
 
   private onChapterBossDefeated(boss: RuntimeEnemy): void {
-    const bonusCoins = boss.kind === 'boss_eater' ? 30 : 18;
+    const baseBonus = boss.kind === 'boss_eater' ? 30 : 18;
+    const bonusCoins =
+      this.character === 'ranger_zara' ? Math.ceil(baseBonus * 1.5) : baseBonus;
     this.stageCoins += bonusCoins;
     this.combatStanceTimer = 0;
     this.spawnParticles(boss.x + boss.w / 2, boss.y + boss.h / 2, '#facc15', 38, 155);
@@ -1464,7 +1501,7 @@ export class OneButtonEngine {
 
   private rewardMonsterKill(enemy: RuntimeEnemy): void {
     const isDragon = enemy.kind.includes('dragon');
-    const coinDrop = enemy.isBoss
+    const baseDrop = enemy.isBoss
       ? 12
       : isDragon
         ? 6
@@ -1473,6 +1510,8 @@ export class OneButtonEngine {
           : enemy.kind === 'gargoyle' || enemy.kind === 'goblin'
             ? 3
             : 2;
+    const coinDrop =
+      this.character === 'ranger_zara' ? Math.ceil(baseDrop * 1.5) : baseDrop;
     this.stageCoins += coinDrop;
     audioManager.playCoin();
 
@@ -1524,15 +1563,26 @@ export class OneButtonEngine {
       this.hero.facing = enemyCx >= heroCx ? 1 : -1;
       this.combatStanceTimer = 0.6;
 
-      this.damageEnemy(enemy, 1, false);
+      let attackDmg = 1;
+      if (this.character === 'shadow_kael') {
+        attackDmg += 1;
+      } else if (
+        this.character === 'paladin_rohan' &&
+        (enemy.isBoss || enemy.kind.includes('dragon'))
+      ) {
+        attackDmg = 2;
+      }
+
+      this.damageEnemy(enemy, attackDmg, false);
 
       // Keep crisp sword-duel spacing so enemy doesn't crowd into hero's body
       if (enemy.alive && enemy.kind !== 'boss_eater') {
         const pushDir = enemyCx >= heroCx ? 1 : -1;
-        if (Math.abs(enemyCx - heroCx) < 30) {
+        const pushDist = this.character === 'knight_leo' ? 18 : 10;
+        if (Math.abs(enemyCx - heroCx) < 34) {
           enemy.x = Math.max(
             enemy.patrolMinX - 18,
-            Math.min(enemy.patrolMaxX + 18, enemy.x + pushDir * 10)
+            Math.min(enemy.patrolMaxX + 18, enemy.x + pushDir * pushDist)
           );
         }
         if (enemy.isBoss) {
@@ -1577,7 +1627,15 @@ export class OneButtonEngine {
     if (target) {
       this.hero.facing = target.x + target.w / 2 >= this.hero.x + this.hero.w / 2 ? 1 : -1;
       this.combatStanceTimer = 0.6;
-      const dmg = target.isBoss ? 2 : target.hp;
+      let dmg = target.isBoss ? 2 : target.hp;
+      if (this.character === 'shadow_kael' && target.isBoss) {
+        dmg += 1;
+      } else if (
+        this.character === 'paladin_rohan' &&
+        (target.isBoss || target.kind.includes('dragon'))
+      ) {
+        dmg = Math.max(dmg, 3);
+      }
       this.damageEnemy(target, dmg, true);
       if (target.isBoss && target.alive) {
         this.hero.invulnTimer = Math.max(this.hero.invulnTimer, 0.45);
@@ -2445,7 +2503,11 @@ export class OneButtonEngine {
     }
 
     const endlessBoost = this.mode === 'endless' ? Math.min(34, this.endlessDistance * 0.04) : 0;
-    const speed = (this.stage.heroSpeed + endlessBoost) * (this.hero.slideTimer > 0 ? 1.18 : 1.0);
+    const zaraSpeedMult = this.character === 'ranger_zara' ? 1.08 : 1.0;
+    const speed =
+      (this.stage.heroSpeed + endlessBoost) *
+      zaraSpeedMult *
+      (this.hero.slideTimer > 0 ? 1.18 : 1.0);
     let desiredVx = this.hero.facing * speed;
 
     // STAND-AND-FIGHT DUEL STANCE: Stop in place when engaging a soldier, monster, dragon, or boss!
@@ -2546,7 +2608,11 @@ export class OneButtonEngine {
               this.airTeleportDrop = false;
               this.combatHudTimer = 3.2;
               this.spawnParticles(this.hero.x + 7, this.hero.y + this.hero.h, '#fb7185', 14, 90);
-              this.damageHeroCombat(25, 'AIR FALL!');
+              const airFallDmg = this.character === 'valkyrie_aria' ? 12 : 25;
+              this.damageHeroCombat(
+                airFallDmg,
+                this.character === 'valkyrie_aria' ? 'SOFT FALL!' : 'AIR FALL!'
+              );
             }
           }
           if (
@@ -2587,7 +2653,7 @@ export class OneButtonEngine {
   }
 
   private checkCollectiblesAndChickens(dt: number): void {
-    const magnetOn = this.hasPowerUp('coin_magnet');
+    const magnetOn = this.hasPowerUp('coin_magnet') || this.character === 'ranger_zara';
     const heroCx = this.hero.x + this.hero.w / 2;
     const heroCy = this.hero.y + this.hero.h / 2;
 
@@ -2607,17 +2673,22 @@ export class OneButtonEngine {
       if (this.aabbOverlap(this.hero.x - 2, this.hero.y - 2, this.hero.w + 4, this.hero.h + 4, c.x, c.y, 12, 12)) {
         c.collected = true;
         if (c.kind === 'coin') {
-          this.stageCoins += 1;
+          let coinGain = 1;
+          if (this.character === 'ranger_zara') {
+            this.zaraCoinParity = (this.zaraCoinParity + 1) % 2;
+            coinGain = this.zaraCoinParity === 0 ? 2 : 1;
+          }
+          this.stageCoins += coinGain;
           audioManager.playCoin();
           this.spawnParticles(c.x + 4, c.y + 4, '#facc15', 5, 50);
         } else if (c.kind === 'star') {
           this.starsCollected++;
-          this.stageCoins += 3;
+          this.stageCoins += this.character === 'ranger_zara' ? 5 : 3;
           audioManager.playStar();
           this.spawnParticles(c.x + 5, c.y + 5, '#fef08a', 8, 65);
         } else if (c.kind === 'secret_button') {
           this.secretCollected = true;
-          this.stageCoins += 10;
+          this.stageCoins += this.character === 'ranger_zara' ? 15 : 10;
           audioManager.playSecret();
           this.vibrate(25);
           this.spawnParticles(c.x + 6, c.y + 6, '#ef4444', 14, 90);
@@ -2856,8 +2927,10 @@ export class OneButtonEngine {
       return;
     }
 
+    const finalDmg =
+      this.character === 'paladin_rohan' ? Math.max(1, Math.round(amount * 0.75)) : amount;
     this.mistakes++;
-    this.hero.combatHp = Math.max(0, this.hero.combatHp - amount);
+    this.hero.combatHp = Math.max(0, this.hero.combatHp - finalDmg);
     this.hero.invulnTimer = 1.2;
     this.hero.anim = 'hit';
     this.hero.animLockTimer = 0.26;
@@ -2870,7 +2943,7 @@ export class OneButtonEngine {
     this.floatingTexts.push({
       x: this.hero.x - 10,
       y: this.hero.y - 14,
-      text: `${label} -${amount}`,
+      text: `${label} -${finalDmg}`,
       color: '#fca5a5',
       life: 0.8,
     });
@@ -3326,7 +3399,8 @@ export class OneButtonEngine {
       this.time,
       this.hero.invulnTimer,
       this.hero.squashX,
-      this.hero.squashY
+      this.hero.squashY,
+      this.character
     );
 
     // Overhead Player Combat Health Bar (visible ONLY during Monster/Soldier/Dragon/Boss Combat!)
@@ -3398,7 +3472,8 @@ export class OneButtonEngine {
 export function renderTitleDiorama(
   ctx: CanvasRenderingContext2D,
   time: number,
-  paletteId: HeroPaletteId
+  paletteId: HeroPaletteId,
+  characterId: HeroCharacterId = 'knight_leo'
 ): void {
   const safeTime = Number.isFinite(time) ? Math.max(0, time) : 0;
   ctx.imageSmoothingEnabled = false;
@@ -3433,7 +3508,8 @@ export function renderTitleDiorama(
     safeTime,
     0,
     jumping ? 0.9 : 1,
-    jumping ? 1.12 : 1
+    jumping ? 1.12 : 1,
+    characterId
   );
 
   const cycleActions: { action: ActionType; text: string }[] = [

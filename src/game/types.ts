@@ -34,6 +34,16 @@ export type HeroAnimState =
 
 export type HeroPaletteId = 'classic' | 'cobalt' | 'gold' | 'mint';
 
+export type HeroCharacterId =
+  | 'knight_leo'
+  | 'valkyrie_aria'
+  | 'shadow_kael'
+  | 'mage_lyra'
+  | 'paladin_rohan'
+  | 'ranger_zara';
+
+export type CharacterGender = 'Male' | 'Female';
+
 export type GameMode = 'adventure' | 'time_trial' | 'challenge' | 'endless';
 
 export type ChallengeId = 'one_life' | 'turbo_run' | 'freeze_limit';
@@ -405,6 +415,8 @@ export interface SaveData {
   secretButtonsCollected: string[];
   chickensFound: string[];
   selectedPalette: HeroPaletteId;
+  selectedCharacter: HeroCharacterId;
+  unlockedCharacters: HeroCharacterId[];
   endlessBestDistance: number;
   endlessBestStars: number;
   challengesCompleted: Record<ChallengeId, boolean>;
@@ -519,6 +531,87 @@ export const HERO_PALETTES: PaletteOption[] = [
     accent: '#fef08a',
     tunic: '#7c2d12',
     description: 'Unlocked with 6 Secret Button Tokens.',
+  },
+];
+
+export interface HeroCharacterOption {
+  id: HeroCharacterId;
+  name: string;
+  gender: CharacterGender;
+  role: string;
+  cost: number;
+  abilityName: string;
+  abilitySummary: string;
+  description: string;
+  accent: string;
+}
+
+export const HERO_CHARACTERS: HeroCharacterOption[] = [
+  {
+    id: 'knight_leo',
+    name: 'Sir Leo',
+    gender: 'Male',
+    role: 'Royal Knight',
+    cost: 0,
+    abilityName: 'Iron Vitality',
+    abilitySummary: '+30 Max Combat HP & heavier sword pushback',
+    description: 'Balanced royal rescuer with tough armor and bold sword strikes.',
+    accent: '#ef4444',
+  },
+  {
+    id: 'valkyrie_aria',
+    name: 'Aria',
+    gender: 'Female',
+    role: 'Sky Valkyrie',
+    cost: 0,
+    abilityName: 'Sky Strider',
+    abilitySummary: '+12% Higher Jump & -50% Portal Air-Fall damage',
+    description: 'Swift winged heroine who clears traps and softens mid-air drops.',
+    accent: '#f59e0b',
+  },
+  {
+    id: 'shadow_kael',
+    name: 'Kael',
+    gender: 'Male',
+    role: 'Shadow Shinobi',
+    cost: 45,
+    abilityName: 'Shadow Reflex',
+    abilitySummary: '+1 Bonus Attack/Counter DMG & faster cooldown',
+    description: 'Masked blade master who cuts down castle soldiers at rapid speed.',
+    accent: '#38bdf8',
+  },
+  {
+    id: 'mage_lyra',
+    name: 'Lyra',
+    gender: 'Female',
+    role: 'Chrono Mage',
+    cost: 60,
+    abilityName: 'Chrono Magic',
+    abilitySummary: '+1.2s Time Freeze & restores +15 HP on Freeze',
+    description: 'Starlight sorceress who bends time and mends wounds mid-battle.',
+    accent: '#c084fc',
+  },
+  {
+    id: 'paladin_rohan',
+    name: 'Rohan',
+    gender: 'Male',
+    role: 'Dragon Paladin',
+    cost: 75,
+    abilityName: 'Dragon Slayer',
+    abilitySummary: '2x Damage vs Dragons/Bosses & -25% DMG taken',
+    description: 'Armored royal champion forged to duel elemental dragons and bosses.',
+    accent: '#eab308',
+  },
+  {
+    id: 'ranger_zara',
+    name: 'Zara',
+    gender: 'Female',
+    role: 'Fortune Ranger',
+    cost: 85,
+    abilityName: 'Fortune Dash',
+    abilitySummary: '+50% Gold Coins, +8% Run Speed & Coin Magnet',
+    description: 'Agile treasure hunter who pulls nearby coins and sprints past traps.',
+    accent: '#22c55e',
   },
 ];
 

@@ -1,0 +1,8 @@
+{
+  "name": "ONE BUTTON",
+  "description": "A 16-bit pixel-art 2D action platformer where one magical button does it all: jump, freeze time, push crates, teleport through portals, slide, and counter enemies across 5 worlds and 15 handcrafted stages.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

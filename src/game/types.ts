@@ -1,0 +1,575 @@
+export type WorldId =
+  | 'meadows'
+  | 'factory'
+  | 'sandstorm'
+  | 'glitchgate'
+  | 'tower';
+
+export type ActionType =
+  | 'JUMP'
+  | 'FREEZE'
+  | 'PUSH'
+  | 'TELEPORT'
+  | 'ATTACK'
+  | 'COUNTER'
+  | 'SLIDE'
+  | 'REVERSE'
+  | 'FLOURISH';
+
+export type HeroAnimState =
+  | 'idle'
+  | 'run'
+  | 'anticipate'
+  | 'jump'
+  | 'fall'
+  | 'land'
+  | 'push'
+  | 'freeze'
+  | 'teleport'
+  | 'attack'
+  | 'slide'
+  | 'hit'
+  | 'victory'
+  | 'comicFail';
+
+export type HeroPaletteId = 'classic' | 'cobalt' | 'gold' | 'mint';
+
+export type GameMode = 'adventure' | 'time_trial' | 'challenge' | 'endless';
+
+export type ChallengeId = 'one_life' | 'turbo_run' | 'freeze_limit';
+
+export type Medal = 'none' | 'bronze' | 'silver' | 'gold';
+
+export type EnemyKind =
+  | 'slime'
+  | 'crab'
+  | 'pigeon'
+  | 'crusher_bot'
+  | 'soldier'
+  | 'archer'
+  | 'fire_dragon'
+  | 'ice_dragon'
+  | 'storm_dragon'
+  | 'shadow_dragon'
+  | 'dragon'
+  | 'gargoyle'
+  | 'goblin'
+  | 'wisp'
+  | 'boss_eater';
+
+export type SpecialAttackKind =
+  | 'flamethrower'
+  | 'ice_shards'
+  | 'lightning'
+  | 'dark_orb'
+  | 'spear_rush'
+  | 'arrow_shot'
+  | 'dive_slam'
+  | 'mace_charge'
+  | 'wisp_orb'
+  | 'boss_orb';
+
+export type PowerUpId =
+  | 'vitality_boost'
+  | 'health_regen'
+  | 'reverse_ability'
+  | 'shield_charm'
+  | 'coin_magnet'
+  | 'freeze_plus';
+
+export interface PowerUpMeta {
+  id: PowerUpId;
+  name: string;
+  cost: number;
+  shortTag: string;
+  description: string;
+  accent: string;
+}
+
+export const POWER_UPS: PowerUpMeta[] = [
+  {
+    id: 'vitality_boost',
+    name: 'Titan Heart',
+    cost: 40,
+    shortTag: '+75 MAX HP',
+    description: 'Boosts Hero Combat Health from 150 to 225 HP for soldier, dragon & boss fights.',
+    accent: '#ef4444',
+  },
+  {
+    id: 'health_regen',
+    name: 'Healing Elixir',
+    cost: 55,
+    shortTag: 'HP RESTORE',
+    description: 'Restores +35 HP after every soldier or monster kill and steadily regenerates health.',
+    accent: '#22c55e',
+  },
+  {
+    id: 'reverse_ability',
+    name: 'Reverse Ability',
+    cost: 35,
+    shortTag: 'SHIFT / LEFT',
+    description: 'Flip running direction anytime with Shift or Left Arrow on keyboard.',
+    accent: '#2dd4bf',
+  },
+  {
+    id: 'shield_charm',
+    name: 'Royal Shield',
+    cost: 50,
+    shortTag: '+1 SHIELD',
+    description: 'Blocks the first monster or boss attack hit in every chapter.',
+    accent: '#facc15',
+  },
+  {
+    id: 'coin_magnet',
+    name: 'Coin Magnet',
+    cost: 65,
+    shortTag: 'AUTO LOOT',
+    description: 'Automatically pulls nearby gold coins and stars straight to your hero.',
+    accent: '#f97316',
+  },
+  {
+    id: 'freeze_plus',
+    name: 'Chrono Crystal',
+    cost: 80,
+    shortTag: '4.2s FREEZE',
+    description: 'Extends Time Freeze duration from 2.75s to 4.2s against traps & dragons.',
+    accent: '#38bdf8',
+  },
+];
+
+export interface ContextCandidate {
+  id: string;
+  actionType: ActionType;
+  priority: number;
+  distance: number;
+  promptText: string;
+  targetId?: string;
+  targetX?: number;
+  targetY?: number;
+}
+
+export interface PlatformDef {
+  id: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  kind?: 'solid' | 'bridge' | 'ice' | 'moving' | 'low_ceiling' | 'secret_wall' | 'crumble';
+  moveAxis?: 'x' | 'y';
+  moveRange?: number;
+  moveSpeed?: number;
+  phase?: number;
+  crumbleDelay?: number;
+}
+
+export interface SpikeDef {
+  id: string;
+  x: number;
+  y: number;
+  w: number;
+  autoJumpHint?: boolean;
+}
+
+export interface PopupSpikeDef {
+  id: string;
+  x: number;
+  y: number;
+  w: number;
+  triggerRange?: number;
+  randomChance?: number;
+}
+
+export interface FallingTrapDef {
+  id: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  floorY?: number;
+  triggerRange?: number;
+  randomChance?: number;
+}
+
+export interface RandomTrapZoneDef {
+  minX: number;
+  maxX: number;
+  floorY: number;
+  count?: number;
+}
+
+export interface JumpMarkerDef {
+  id: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  boost?: number;
+}
+
+export interface SlideZoneDef {
+  id: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export interface CrateDef {
+  id: string;
+  x: number;
+  y: number;
+  pushDistance: number;
+  switchX?: number;
+  linkedGateId?: string;
+  decoy?: boolean;
+}
+
+export interface LeverDef {
+  id: string;
+  x: number;
+  y: number;
+  linkedGateId: string;
+  decoy?: boolean;
+}
+
+export interface GateDef {
+  id: string;
+  x: number;
+  y: number;
+  h: number;
+  startsOpen?: boolean;
+}
+
+export interface PortalDef {
+  id: string;
+  x: number;
+  y: number;
+  destX: number;
+  destY: number;
+  color?: 'magenta' | 'cyan' | 'gold' | 'crimson';
+  decoy?: boolean;
+  isZonePortal?: boolean;
+  targetEnvIndex?: number;
+}
+
+export interface PortalTrapDef {
+  id: string;
+  x: number;
+  y: number;
+  randomChance?: number;
+}
+
+export interface EnvironmentZoneDef {
+  id: string;
+  index: number;
+  world: WorldId;
+  name: string;
+  startX: number;
+  endX: number;
+  spawnX: number;
+  spawnY: number;
+  pitX?: number;
+  spikeX?: number;
+}
+
+export interface CrusherDef {
+  id: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  mode: 'stomp' | 'rolling' | 'pendulum';
+  minPos: number;
+  maxPos: number;
+  speed: number;
+  phase?: number;
+  freezeRange?: number;
+}
+
+export interface EnemyDef {
+  id: string;
+  kind: EnemyKind;
+  x: number;
+  y: number;
+  patrolMinX?: number;
+  patrolMaxX?: number;
+  hp?: number;
+  isBoss?: boolean;
+  bossName?: string;
+  specialAttack?: SpecialAttackKind;
+  portalB?: { x: number; y: number };
+}
+
+export interface CollectibleDef {
+  id: string;
+  kind: 'star' | 'secret_button' | 'heart' | 'coin';
+  x: number;
+  y: number;
+}
+
+export interface ChickenNpcDef {
+  id: string;
+  x: number;
+  y: number;
+  quip: string;
+}
+
+export interface SignDef {
+  id: string;
+  x: number;
+  y: number;
+  text: string;
+}
+
+export interface TurnPadDef {
+  id: string;
+  x: number;
+  y: number;
+  dir: 1 | -1;
+}
+
+export interface StageDefinition {
+  id: string;
+  index: number; // 1..15
+  world: WorldId;
+  worldCode: string;
+  name: string;
+  subtitle: string;
+  storyChapter: string;
+  storySpeaker: string;
+  storyLine: string;
+  mechanicTag: string;
+  width: number;
+  height: number;
+  heroSpeed: number;
+  spawn: { x: number; y: number };
+  exit: { x: number; y: number; requiresBossDefeat?: boolean; hasQueen?: boolean };
+  bossArenaStartX?: number;
+  goldTime: number;
+  silverTime: number;
+  chaseBoulder?: boolean;
+  isBossStage?: boolean;
+  isSecretStage?: boolean;
+  shuffleTraps?: boolean;
+  platforms: PlatformDef[];
+  spikes: SpikeDef[];
+  popupSpikes?: PopupSpikeDef[];
+  fallingTraps?: FallingTrapDef[];
+  randomTrapZones?: RandomTrapZoneDef[];
+  jumpMarkers: JumpMarkerDef[];
+  slideZones?: SlideZoneDef[];
+  crates: CrateDef[];
+  levers: LeverDef[];
+  gates: GateDef[];
+  portals: PortalDef[];
+  portalTraps?: PortalTrapDef[];
+  environments?: EnvironmentZoneDef[];
+  crushers: CrusherDef[];
+  enemies: EnemyDef[];
+  collectibles: CollectibleDef[];
+  chickens?: ChickenNpcDef[];
+  signs?: SignDef[];
+  turnPads?: TurnPadDef[];
+}
+
+export interface SettingsData {
+  masterVolume: number;
+  musicVolume: number;
+  sfxVolume: number;
+  screenShake: boolean;
+  reducedFlash: boolean;
+  highContrastPrompt: boolean;
+  practiceSpeed: boolean;
+  haptics: boolean;
+  actionKey: string;
+  buttonPosition: 'right' | 'left' | 'center';
+}
+
+export interface StageRecord {
+  completed: boolean;
+  bestTime: number | null;
+  bestStars: number;
+  totalStars: number;
+  secretFound: boolean;
+  bestMedal: Medal;
+  fewestMistakes: number | null;
+}
+
+export interface SaveData {
+  version: number;
+  coins: number;
+  ownedPowerUps: PowerUpId[];
+  enabledPowerUps: PowerUpId[];
+  unlockedStageIndex: number;
+  stageRecords: Record<string, StageRecord>;
+  secretButtonsCollected: string[];
+  chickensFound: string[];
+  selectedPalette: HeroPaletteId;
+  endlessBestDistance: number;
+  endlessBestStars: number;
+  challengesCompleted: Record<ChallengeId, boolean>;
+  settings: SettingsData;
+}
+
+export interface StageResult {
+  stageId: string;
+  stageIndex: number;
+  stageName: string;
+  worldCode: string;
+  storyChapter: string;
+  mode: GameMode;
+  challengeId?: ChallengeId;
+  timeSeconds: number;
+  starsCollected: number;
+  totalStars: number;
+  coinsCollected: number;
+  bonusCoins: number;
+  secretCollected: boolean;
+  mistakes: number;
+  medal: Medal;
+  isNewBestTime: boolean;
+  unlockedNextStage: boolean;
+  queenRescued?: boolean;
+  endlessDistance?: number;
+  isNewEndlessBest?: boolean;
+}
+
+export interface HudSnapshot {
+  stageId: string;
+  world: WorldId;
+  worldCode: string;
+  stageName: string;
+  envIndex: number;
+  envTotal: number;
+  envName: string;
+  hp: number;
+  maxHp: number;
+  combatHp: number;
+  maxCombatHp: number;
+  inCombat: boolean;
+  hasShield: boolean;
+  stars: number;
+  totalStars: number;
+  stageCoins: number;
+  secretFound: boolean;
+  elapsed: number;
+  mistakes: number;
+  progress: number;
+  activeAction: ActionType;
+  promptText: string;
+  actionReady: boolean;
+  cooldownRatio: number;
+  heroFacing: 1 | -1;
+  reverseReady: boolean;
+  reverseUnlocked: boolean;
+  freezeTimeLeft: number;
+  freezesRemaining: number | null;
+  bossHp: number | null;
+  bossMaxHp: number | null;
+  bossName: string | null;
+  bannerText: string | null;
+  endlessDistance: number;
+  mode: GameMode;
+  challengeId?: ChallengeId;
+}
+
+export interface PaletteOption {
+  id: HeroPaletteId;
+  name: string;
+  unlockRequirement: number;
+  primary: string;
+  accent: string;
+  tunic: string;
+  description: string;
+}
+
+export const HERO_PALETTES: PaletteOption[] = [
+  {
+    id: 'classic',
+    name: 'Red Button Hero',
+    unlockRequirement: 0,
+    primary: '#ef4444',
+    accent: '#facc15',
+    tunic: '#2563eb',
+    description: 'Royal rescuer of Queen Pixelia.',
+  },
+  {
+    id: 'cobalt',
+    name: 'Frost Striker',
+    unlockRequirement: 2,
+    primary: '#38bdf8',
+    accent: '#e0f2fe',
+    tunic: '#1d4ed8',
+    description: 'Unlocked with 2 Secret Button Tokens.',
+  },
+  {
+    id: 'mint',
+    name: 'Glitch Runner',
+    unlockRequirement: 4,
+    primary: '#34d399',
+    accent: '#f472b6',
+    tunic: '#4c1d95',
+    description: 'Unlocked with 4 Secret Button Tokens.',
+  },
+  {
+    id: 'gold',
+    name: 'Button Master',
+    unlockRequirement: 6,
+    primary: '#fbbf24',
+    accent: '#fef08a',
+    tunic: '#7c2d12',
+    description: 'Unlocked with 6 Secret Button Tokens.',
+  },
+];
+
+export interface WorldMeta {
+  id: WorldId;
+  number: number;
+  name: string;
+  themeColor: string;
+  accentColor: string;
+  description: string;
+}
+
+export const WORLDS: WorldMeta[] = [
+  {
+    id: 'meadows',
+    number: 1,
+    name: 'Castle Courtyard',
+    themeColor: '#22c55e',
+    accentColor: '#38bdf8',
+    description: 'Act I: Breach the Castle Guards, Archers & Courtyard Bosses!',
+  },
+  {
+    id: 'factory',
+    number: 2,
+    name: 'Frozen Dungeons',
+    themeColor: '#38bdf8',
+    accentColor: '#818cf8',
+    description: 'Act II: Survive Frost Wyrms, Dungeon Soldiers & Ambush Traps.',
+  },
+  {
+    id: 'sandstorm',
+    number: 3,
+    name: 'Dragon Ramparts',
+    themeColor: '#f59e0b',
+    accentColor: '#fb7185',
+    description: 'Act III: Face Flamethrower Fire Dragons & Storm Drakes.',
+  },
+  {
+    id: 'glitchgate',
+    number: 4,
+    name: 'Cursed Rift Halls',
+    themeColor: '#c084fc',
+    accentColor: '#22d3ee',
+    description: 'Act IV: Outsmart Shadow Dragons, Vanishing Floors & Lightning.',
+  },
+  {
+    id: 'tower',
+    number: 5,
+    name: 'Button Master Tower',
+    themeColor: '#eab308',
+    accentColor: '#ef4444',
+    description: 'Act V: Defeat the Royal Commanders, Elder Dragons & Button Eater!',
+  },
+];

@@ -301,6 +301,11 @@ export default function App() {
     engineRef.current?.triggerPrimaryAction();
   }, [modal]);
 
+  const handleReversePress = useCallback(() => {
+    if (modal !== null) return;
+    engineRef.current?.triggerReverse();
+  }, [modal]);
+
   const handleRestartStage = useCallback(() => {
     audioManager.playUiClick();
     setModal(null);
@@ -463,6 +468,7 @@ export default function App() {
             <GameHUD
               hud={hud}
               isFullscreen={isFullscreen}
+              onReverse={handleReversePress}
               onRestart={handleRestartStage}
               onPause={() => {
                 audioManager.playUiClick();

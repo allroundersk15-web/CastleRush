@@ -7,6 +7,7 @@ import {
   PixelHeartIcon,
   PixelPauseIcon,
   PixelRestartIcon,
+  PixelReverseIcon,
   PixelShieldIcon,
   PixelStarIcon,
 } from './PixelIcons';
@@ -14,6 +15,7 @@ import {
 interface GameHUDProps {
   hud: HudSnapshot;
   isFullscreen: boolean;
+  onReverse: () => void;
   onRestart: () => void;
   onPause: () => void;
   onToggleFullscreen: () => void;
@@ -30,6 +32,7 @@ function formatTimer(sec: number): string {
 export const GameHUD: React.FC<GameHUDProps> = ({
   hud,
   isFullscreen,
+  onReverse,
   onRestart,
   onPause,
   onToggleFullscreen,
@@ -138,6 +141,25 @@ export const GameHUD: React.FC<GameHUDProps> = ({
           <span className="sm:hidden font-mono-ui text-xs text-slate-200 mr-0.5">
             {hud.mode === 'endless' ? `${hud.endlessDistance}m` : formatTimer(hud.elapsed)}
           </span>
+
+          {/* Reverse Ability Button (same size as Retry — visible ONLY when Reverse Power-Up is active!) */}
+          {hud.reverseUnlocked && (
+            <button
+              type="button"
+              onPointerDown={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                onReverse();
+              }}
+              onClick={(e) => e.preventDefault()}
+              title="Reverse Direction (Shift / Left Arrow)"
+              aria-label="Reverse Direction"
+              className="pixel-btn w-10 h-9 sm:w-10 sm:h-9 flex items-center justify-center text-teal-300 hover:text-teal-200 cursor-pointer"
+              style={{ opacity: hud.reverseReady ? 1 : 0.7 }}
+            >
+              <PixelReverseIcon flipped={hud.heroFacing === -1} className="w-4 h-4" />
+            </button>
+          )}
 
           <button
             type="button"

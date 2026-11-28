@@ -436,12 +436,7 @@ export class OneButtonEngine {
     this.pushHud(true);
   }
 
-  public flushRunUsedPowerUps(includeAllEquipped = false): void {
-    if (includeAllEquipped) {
-      for (const id of this.enabledPowerUps) {
-        this.runUsedPowerUps.add(id);
-      }
-    }
+  public flushRunUsedPowerUps(): void {
     if (this.runUsedPowerUps.size === 0) return;
     const toConsume = Array.from(this.runUsedPowerUps);
     this.runUsedPowerUps.clear();
@@ -1775,14 +1770,6 @@ export class OneButtonEngine {
       this.projectiles.some((p) => p.active) ||
       this.beams.some((b) => b.active);
 
-    // Once gameplay starts in this game, mark all equipped power-ups as active for this 1 game
-    // (unlimited uses during this run; consumed when this game ends so you repurchase for the next game!)
-    if (this.elapsed > 0.12 && this.enabledPowerUps.length > 0) {
-      for (const id of this.enabledPowerUps) {
-        this.runUsedPowerUps.add(id);
-      }
-    }
-
     // Healing Elixir Power-Up: Steady passive HP regeneration!
     if (
       this.hasPowerUp('health_regen') &&
@@ -2898,7 +2885,7 @@ export class OneButtonEngine {
       }
 
       this.finished = true;
-      this.flushRunUsedPowerUps(true);
+      this.flushRunUsedPowerUps();
       this.hero.anim = 'victory';
       this.hero.vx = 0;
       audioManager.playVictory();
@@ -2987,6 +2974,9 @@ export class OneButtonEngine {
       this.character === 'paladin_rohan' ? Math.max(1, Math.round(amount * 0.75)) : amount;
     this.mistakes++;
     this.hero.combatHp = Math.max(0, this.hero.combatHp - finalDmg);
+    if (this.hasPowerUp('vitality_boost')) {
+      this.runUsedPowerUps.add('vitality_boost');
+    }
     this.hero.invulnTimer = 1.2;
     this.hero.anim = 'hit';
     this.hero.animLockTimer = 0.26;
@@ -3014,7 +3004,7 @@ export class OneButtonEngine {
 
   private triggerGameOver(): void {
     this.failed = true;
-    this.flushRunUsedPowerUps(true);
+    this.flushRunUsedPowerUps();
     this.hero.anim = 'comicFail';
     this.pushHud(true);
     this.callbacks.onGameOver(

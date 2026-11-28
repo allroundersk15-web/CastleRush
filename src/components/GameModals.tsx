@@ -92,7 +92,7 @@ export const PowerUpShopModal: React.FC<PowerUpShopModalProps> = ({
         {/* Shop List */}
         <div className="p-4 overflow-y-auto pixel-scroll flex flex-col gap-3">
           <p className="text-xs font-mono-ui text-slate-300">
-            Use any equipped ability unlimited times during 1 full game — repurchase for the next game. Toggle SAVED: OFF to keep it for a harder chapter.
+            Unlimited uses for 1 full game once triggered — if you don&apos;t use a power-up during a run, you keep it!
           </p>
 
           {POWER_UPS.map((item) => {

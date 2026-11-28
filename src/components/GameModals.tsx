@@ -766,7 +766,7 @@ export const SkinsModal: React.FC<SkinsModalProps> = ({
                             onClick={() => onBuyCharacter(ch.id)}
                             className={`px-3 py-1.5 text-[11px] font-pixel flex items-center gap-1 whitespace-nowrap ${
                               canAfford
-                                ? 'pixel-btn-amber text-[#161326] cursor-pointer'
+                                ? 'pixel-btn-gold text-[#161326] font-bold cursor-pointer'
                                 : 'pixel-btn text-slate-400 opacity-60 cursor-not-allowed'
                             }`}
                           >

@@ -137,7 +137,12 @@
   box-shadow: 0 1px 0 #3b0764, 0 2px 0 #070b16;
 }
 
-/* Custom thin pixel scrollbar inside modals */
+/* Custom thin pixel scrollbar inside modals & scrollable overlays */
+.pixel-scroll {
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
 .pixel-scroll::-webkit-scrollbar {
   width: 8px;
 }

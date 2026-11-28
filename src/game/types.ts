@@ -40,9 +40,17 @@ export type HeroCharacterId =
   | 'shadow_kael'
   | 'mage_lyra'
   | 'paladin_rohan'
-  | 'ranger_zara';
+  | 'ranger_zara'
+  | 'queen_pixelia'
+  | 'samurai_kenji'
+  | 'frost_elena'
+  | 'caveman_gronk'
+  | 'slime_king_blop'
+  | 'golem_titan'
+  | 'orc_krush'
+  | 'drake_ignis';
 
-export type CharacterGender = 'Male' | 'Female';
+export type CharacterGender = 'Male' | 'Female' | 'Queen' | 'Monster';
 
 export type GameMode = 'adventure' | 'time_trial' | 'challenge' | 'endless';
 
@@ -623,6 +631,94 @@ export const HERO_CHARACTERS: HeroCharacterOption[] = [
     abilitySummary: '+50% Gold Coins, +8% Run Speed & Coin Magnet',
     description: 'Agile treasure hunter who pulls nearby coins and sprints past traps.',
     accent: '#22c55e',
+  },
+  {
+    id: 'queen_pixelia',
+    name: 'Queen Pixelia',
+    gender: 'Queen',
+    role: 'Royal Sovereign',
+    cost: 1200,
+    abilityName: 'Royal Grace',
+    abilitySummary: '+40 Max HP, +25 HP heal per kill & +25% bonus coins',
+    description: 'Crowned ruler of Pixelia wielding a radiant Star Scepter in battle.',
+    accent: '#f472b6',
+  },
+  {
+    id: 'samurai_kenji',
+    name: 'Kenji',
+    gender: 'Male',
+    role: 'Flame Samurai',
+    cost: 700,
+    abilityName: 'Blade Tempest',
+    abilitySummary: '+1 Attack/Counter DMG & faster action cooldown',
+    description: 'Horned kabuto warrior armed with a blazing castle katana.',
+    accent: '#fb923c',
+  },
+  {
+    id: 'frost_elena',
+    name: 'Elena',
+    gender: 'Female',
+    role: 'Frost Empress',
+    cost: 850,
+    abilityName: 'Glacial Aura',
+    abilitySummary: '+1.5s Time Freeze & -20% enemy damage taken',
+    description: 'Crystal-staff ice heroine who chills traps and weakens incoming hits.',
+    accent: '#67e8f9',
+  },
+  {
+    id: 'caveman_gronk',
+    name: 'Gronk',
+    gender: 'Monster',
+    role: 'Caveman Brute',
+    cost: 600,
+    abilityName: 'Stone-Age Smash',
+    abilitySummary: '+50 Max HP, heavy hammer push & 2x DMG vs Soldiers/Goblins/Slimes',
+    description: 'Hulking prehistoric brute swinging a massive wooden hammer in hand.',
+    accent: '#d97706',
+  },
+  {
+    id: 'slime_king_blop',
+    name: 'King Blop',
+    gender: 'Monster',
+    role: 'Royal Slime',
+    cost: 750,
+    abilityName: 'Jelly Bounce',
+    abilitySummary: '+16% Higher Jump, 0 Air-Fall DMG & 3.5 HP/s auto-regen',
+    description: 'Crowned bouncy jelly monster who leaps sky-high and mends itself.',
+    accent: '#34d399',
+  },
+  {
+    id: 'golem_titan',
+    name: 'Crag',
+    gender: 'Monster',
+    role: 'Stone Golem',
+    cost: 1050,
+    abilityName: 'Granite Armor',
+    abilitySummary: '+90 Max Combat HP & -35% all combat & fall damage taken',
+    description: 'Colossal rune-carved stone monster with unstoppable boulder fists.',
+    accent: '#38bdf8',
+  },
+  {
+    id: 'orc_krush',
+    name: 'Krush',
+    gender: 'Monster',
+    role: 'Orc Warlord',
+    cost: 1150,
+    abilityName: 'Berserker Rage',
+    abilitySummary: '+2 Boss Counter DMG, +40 Max HP & +20 HP on Counter/Kill',
+    description: 'Tusked warlord brute carrying a spiked iron war-mace into battle.',
+    accent: '#84cc16',
+  },
+  {
+    id: 'drake_ignis',
+    name: 'Ignis',
+    gender: 'Monster',
+    role: 'Dragonkin Brute',
+    cost: 1350,
+    abilityName: 'Dragon Fury',
+    abilitySummary: '2x Attack DMG to all foes & immune to Fire & Air-Fall damage',
+    description: 'Winged crimson dragon-body hero breathing fire against castle bosses.',
+    accent: '#f43f5e',
   },
 ];
 

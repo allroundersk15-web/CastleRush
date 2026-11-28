@@ -365,6 +365,405 @@ export function drawPlatformTile(
   }
 }
 
+function isMonsterBodyHero(characterId: HeroCharacterId): boolean {
+  return (
+    characterId === 'caveman_gronk' ||
+    characterId === 'slime_king_blop' ||
+    characterId === 'golem_titan' ||
+    characterId === 'orc_krush' ||
+    characterId === 'drake_ignis'
+  );
+}
+
+function drawMonsterBodyHero(
+  ctx: CanvasRenderingContext2D,
+  anim: HeroAnimState,
+  paletteId: HeroPaletteId,
+  time: number,
+  characterId: HeroCharacterId
+): void {
+  const col = HERO_COLORS[paletteId];
+  const runCycle = Math.floor(time * 12) % 4;
+  const bob =
+    anim === 'run'
+      ? runCycle % 2 === 0
+        ? 0
+        : -1
+      : anim === 'idle'
+        ? Math.round(Math.sin(time * 4))
+        : 0;
+  const armOffset = anim === 'run' ? (runCycle % 2 === 0 ? 1 : -1) : 0;
+  const leftLegX =
+    anim === 'run'
+      ? runCycle === 0
+        ? -6
+        : runCycle === 2
+          ? 2
+          : -3
+      : anim === 'jump'
+        ? -6
+        : -5;
+  const rightLegX =
+    anim === 'run'
+      ? runCycle === 0
+        ? 2
+        : runCycle === 2
+          ? -6
+          : 1
+      : anim === 'jump'
+        ? 2
+        : 1;
+  const leftLegY = anim === 'jump' ? -5 : -4;
+  const rightLegY = anim === 'jump' ? -3 : -4;
+
+  // Compact low-profile slide pose for all monster-body heroes
+  if (anim === 'slide') {
+    if (characterId === 'caveman_gronk') {
+      px(ctx, -10, -10, 20, 9, '#161326');
+      px(ctx, -9, -9, 18, 7, '#d97706');
+      px(ctx, -7, -8, 4, 3, '#78350f');
+      px(ctx, 2, -11, 7, 7, '#e2a373');
+      px(ctx, 1, -12, 8, 4, '#5c3317');
+      px(ctx, 6, -9, 2, 2, '#161326');
+      // Wooden hammer gripped low during slide
+      px(ctx, 7, -8, 9, 2, '#92400e');
+      px(ctx, 13, -11, 5, 8, '#78350f');
+      px(ctx, 14, -10, 3, 6, '#b45309');
+    } else if (characterId === 'slime_king_blop') {
+      px(ctx, -11, -8, 22, 8, '#161326');
+      px(ctx, -10, -7, 20, 6, '#10b981');
+      px(ctx, -7, -6, 6, 2, '#a7f3d0');
+      px(ctx, 1, -11, 6, 3, '#facc15');
+      px(ctx, 3, -5, 2, 2, '#161326');
+      px(ctx, 7, -5, 2, 2, '#161326');
+    } else if (characterId === 'golem_titan') {
+      px(ctx, -11, -10, 22, 9, '#161326');
+      px(ctx, -10, -9, 20, 7, '#64748b');
+      px(ctx, -8, -8, 16, 3, '#94a3b8');
+      px(ctx, 4, -7, 3, 2, '#38bdf8');
+      px(ctx, 8, -7, 2, 2, '#38bdf8');
+    } else if (characterId === 'orc_krush') {
+      px(ctx, -10, -10, 20, 9, '#161326');
+      px(ctx, -9, -9, 18, 7, '#4d7c0f');
+      px(ctx, 2, -11, 7, 7, '#65a30d');
+      px(ctx, 6, -9, 2, 2, '#fde047');
+      px(ctx, 7, -6, 2, 2, '#ffffff');
+    } else {
+      // Dragonkin Ignis low fire-glide
+      px(ctx, -10, -10, 20, 9, '#161326');
+      px(ctx, -9, -9, 18, 7, '#dc2626');
+      px(ctx, -6, -5, 12, 3, '#facc15');
+      px(ctx, 5, -9, 2, 2, '#fde047');
+    }
+    px(ctx, -12, -4, 5, 4, '#ffffff');
+    return;
+  }
+
+  // ── 1. CAVEMAN GRONK (Bulky Muscular Brute with Big Wooden Hammer in Hand!) ──
+  if (characterId === 'caveman_gronk') {
+    const skin = '#e2a373';
+    const skinShade = '#c68352';
+
+    // Thick bare feet / leather sandals
+    px(ctx, leftLegX - 1, leftLegY - 1, 7, 5, '#161326');
+    px(ctx, leftLegX, leftLegY, 5, 3, skinShade);
+    px(ctx, rightLegX - 1, rightLegY - 1, 7, 5, '#161326');
+    px(ctx, rightLegX, rightLegY, 5, 3, skin);
+    px(ctx, rightLegX, rightLegY + 2, 5, 1, '#78350f');
+
+    // Broad muscular caveman torso + spotted tiger-pelt tunic!
+    px(ctx, -9, -15 + bob, 17, 12, '#161326');
+    px(ctx, -8, -14 + bob, 15, 10, skin);
+    px(ctx, -8, -10 + bob, 15, 6, '#f59e0b'); // tiger-pelt skirt/tunic
+    px(ctx, -7, -14 + bob, 8, 6, '#f59e0b'); // diagonal shoulder strap pelt
+    px(ctx, -6, -13 + bob, 2, 2, '#78350f'); // tiger spots
+    px(ctx, -3, -9 + bob, 2, 2, '#78350f');
+    px(ctx, 2, -8 + bob, 2, 2, '#78350f');
+    px(ctx, -8, -6 + bob, 15, 2, col.headband); // palette belt accent
+    px(ctx, 3, -13 + bob, 3, 3, skinShade); // muscular chest shade
+
+    // Back arm behind body
+    px(ctx, -10, -13 + bob - armOffset, 4, 7, '#161326');
+    px(ctx, -9, -12 + bob - armOffset, 2, 5, skinShade);
+
+    // Rugged caveman head + wild messy hair + thick brow + bushy beard!
+    px(ctx, -7, -24 + bob, 14, 11, '#161326');
+    px(ctx, -6, -23 + bob, 12, 9, skin);
+    // Shaggy wild hair
+    px(ctx, -8, -26 + bob, 15, 5, '#5c3317');
+    px(ctx, -9, -23 + bob, 4, 8, '#5c3317');
+    px(ctx, -5, -27 + bob, 4, 2, '#78350f');
+    px(ctx, 1, -27 + bob, 5, 2, '#78350f');
+    px(ctx, -6, -22 + bob, 12, 2, col.headband); // caveman bone/cloth brow band
+    // Bushy caveman beard
+    px(ctx, -5, -16 + bob, 11, 3, '#5c3317');
+    px(ctx, -3, -14 + bob, 8, 2, '#451a03');
+    // Eyes
+    if (anim === 'hit' || anim === 'comicFail') {
+      px(ctx, 0, -19 + bob, 2, 2, '#161326');
+      px(ctx, 3, -19 + bob, 2, 2, '#161326');
+      const starX = Math.cos(time * 12) * 6;
+      px(ctx, starX - 1, -30, 3, 3, '#fde047');
+    } else {
+      px(ctx, -1, -20 + bob, 7, 1, '#451a03'); // heavy caveman unibrow
+      px(ctx, 0, -19 + bob, 2, 2, '#161326');
+      px(ctx, 3, -19 + bob, 2, 2, '#161326');
+      px(ctx, 0, -19 + bob, 1, 1, '#ffffff');
+      px(ctx, 3, -19 + bob, 1, 1, '#ffffff');
+    }
+
+    // ── BIG WOODEN HAMMER HELD IN HAND! ──
+    if (anim === 'attack') {
+      // Swinging giant wooden hammer smash forward!
+      px(ctx, 5, -13 + bob, 5, 5, '#161326');
+      px(ctx, 6, -12 + bob, 3, 3, skin);
+      // Horizontal wooden handle
+      px(ctx, 8, -12 + bob, 11, 3, '#161326');
+      px(ctx, 8, -11 + bob, 10, 2, '#92400e');
+      // Heavy smashed wooden hammerhead
+      px(ctx, 15, -19 + bob, 9, 14, '#161326');
+      px(ctx, 16, -18 + bob, 7, 12, '#78350f');
+      px(ctx, 17, -17 + bob, 5, 4, '#b45309');
+      px(ctx, 17, -11 + bob, 5, 2, '#e2e8f0'); // lashed rope strap
+      // Impact shockwave burst
+      px(ctx, 23, -21 + bob, 4, 3, '#fde047');
+      px(ctx, 25, -14 + bob, 4, 4, '#ffffff');
+      px(ctx, 23, -7 + bob, 4, 3, '#f97316');
+    } else {
+      // Front muscular hand gripping upright chunky wooden hammer!
+      const hx = 5 + armOffset;
+      const hy = -12 + bob;
+      // Wooden handle extending up into mallet head
+      px(ctx, hx + 2, hy - 8, 4, 13, '#161326');
+      px(ctx, hx + 3, hy - 7, 2, 11, '#92400e');
+      // Big chunky wooden hammer head at top of handle!
+      px(ctx, hx - 2, hy - 14, 12, 8, '#161326');
+      px(ctx, hx - 1, hy - 13, 10, 6, '#78350f');
+      px(ctx, hx, hy - 12, 8, 2, '#b45309'); // wood grain highlight
+      px(ctx, hx + 2, hy - 13, 3, 6, '#cbd5e1'); // bone/rope lash binding
+      px(ctx, hx + 3, hy - 12, 1, 4, '#f8fafc');
+      // Gronk's hand clenched around hammer shaft
+      px(ctx, hx, hy, 6, 5, '#161326');
+      px(ctx, hx + 1, hy + 1, 4, 3, skin);
+      if (anim === 'freeze') {
+        px(ctx, hx + 1, hy - 16, 4, 4, '#38bdf8');
+      }
+    }
+    return;
+  }
+
+  // ── 2. KING BLOP (Bouncy Crowned Royal Slime Monster Hero) ──
+  if (characterId === 'slime_king_blop') {
+    const bounce = anim === 'run' ? (runCycle % 2 === 0 ? 1 : -1) : Math.round(Math.sin(time * 6));
+    const sw = bounce > 0 ? 1 : -1;
+    // Outer translucent jelly dome
+    px(ctx, -10 - sw, -17 + sw + bob, 20 + sw * 2, 17 - sw, '#161326');
+    px(ctx, -9 - sw, -16 + sw + bob, 18 + sw * 2, 15 - sw, '#10b981');
+    px(ctx, -8 - sw, -15 + sw + bob, 16 + sw * 2, 7, '#34d399');
+    px(ctx, -9 - sw, -5 + bob, 18 + sw * 2, 4, '#059669');
+    // Glossy jelly shine bubbles & palette core
+    px(ctx, -6, -13 + sw + bob, 4, 3, '#d1fae5');
+    px(ctx, -5, -9 + bob, 3, 2, col.accent);
+    // Cute wide royal slime eyes
+    if (anim === 'hit' || anim === 'comicFail') {
+      px(ctx, -2, -10 + bob, 2, 2, '#fef08a');
+      px(ctx, 4, -10 + bob, 2, 2, '#fef08a');
+    } else {
+      px(ctx, -1, -11 + sw + bob, 3, 4, '#161326');
+      px(ctx, 4, -11 + sw + bob, 3, 4, '#161326');
+      px(ctx, 0, -11 + sw + bob, 1, 2, '#ffffff');
+      px(ctx, 5, -11 + sw + bob, 1, 2, '#ffffff');
+      px(ctx, -3, -8 + sw + bob, 2, 1, '#fb7185');
+      px(ctx, 7, -8 + sw + bob, 2, 1, '#fb7185');
+    }
+    // Tiny golden royal crown perched on slime head!
+    px(ctx, -5, -22 + sw + bob, 10, 6, '#161326');
+    px(ctx, -4, -20 + sw + bob, 8, 3, '#f59e0b');
+    px(ctx, -4, -22 + sw + bob, 2, 2, '#fef08a');
+    px(ctx, -1, -23 + sw + bob, 2, 3, '#fef08a');
+    px(ctx, 2, -22 + sw + bob, 2, 2, '#fef08a');
+    px(ctx, -1, -19 + sw + bob, 2, 2, col.headband); // crown gem
+
+    if (anim === 'attack') {
+      px(ctx, 9, -15 + bob, 13, 3, '#6ee7b7');
+      px(ctx, 11, -12 + bob, 14, 5, '#34d399');
+      px(ctx, 14, -11 + bob, 9, 3, '#ffffff');
+      px(ctx, 10, -7 + bob, 11, 3, '#10b981');
+    } else if (anim === 'freeze') {
+      px(ctx, 6, -16 + bob, 6, 6, '#38bdf8');
+      px(ctx, 8, -14 + bob, 2, 2, '#ffffff');
+    }
+    return;
+  }
+
+  // ── 3. STONE GOLEM CRAG (Hulking Mossy Granite Monster with Glowing Rune Core) ──
+  if (characterId === 'golem_titan') {
+    // Heavy stone pillar legs
+    px(ctx, leftLegX - 1, leftLegY - 2, 7, 6, '#161326');
+    px(ctx, leftLegX, leftLegY - 1, 5, 4, '#475569');
+    px(ctx, rightLegX - 1, rightLegY - 2, 7, 6, '#161326');
+    px(ctx, rightLegX, rightLegY - 1, 5, 4, '#64748b');
+
+    // Massive broad granite monster torso + mossy shoulder ledges!
+    px(ctx, -10, -18 + bob, 20, 14, '#161326');
+    px(ctx, -9, -17 + bob, 18, 12, '#64748b');
+    px(ctx, -9, -17 + bob, 18, 4, '#94a3b8'); // stone highlight top
+    px(ctx, -8, -18 + bob, 6, 3, '#22c55e'); // green moss on shoulder
+    px(ctx, 4, -17 + bob, 4, 2, '#16a34a');
+    // Glowing cyan rune crystal core in chest
+    px(ctx, -2, -13 + bob, 5, 6, '#161326');
+    px(ctx, -1, -12 + bob, 3, 4, '#38bdf8');
+    px(ctx, 0, -11 + bob, 1, 2, '#e0f2fe');
+    px(ctx, -9, -7 + bob, 18, 2, col.tunic); // palette rune belt
+
+    // Monolithic blocky stone head
+    px(ctx, -6, -26 + bob, 12, 9, '#161326');
+    px(ctx, -5, -25 + bob, 10, 7, '#64748b');
+    px(ctx, -5, -25 + bob, 10, 2, '#cbd5e1');
+    px(ctx, -4, -26 + bob, 4, 2, '#22c55e'); // top moss tuft
+    // Glowing rune eyes
+    const eyeCol = anim === 'hit' || anim === 'comicFail' ? '#ef4444' : '#38bdf8';
+    px(ctx, -1, -22 + bob, 3, 2, eyeCol);
+    px(ctx, 3, -22 + bob, 2, 2, eyeCol);
+
+    // Oversized heavy boulder fists!
+    if (anim === 'attack') {
+      px(ctx, 8, -16 + bob, 12, 11, '#161326');
+      px(ctx, 9, -15 + bob, 10, 9, '#94a3b8');
+      px(ctx, 11, -13 + bob, 6, 5, '#38bdf8');
+      px(ctx, 19, -18 + bob, 5, 14, '#7dd3fc');
+      px(ctx, 21, -15 + bob, 4, 8, '#ffffff');
+    } else {
+      px(ctx, 5 + armOffset, -13 + bob, 8, 8, '#161326');
+      px(ctx, 6 + armOffset, -12 + bob, 6, 6, '#94a3b8');
+      px(ctx, 7 + armOffset, -10 + bob, 4, 2, '#38bdf8');
+    }
+    return;
+  }
+
+  // ── 4. ORC WARLORD KRUSH (Hulking Green Tusked Orc with Spiked War-Mace!) ──
+  if (characterId === 'orc_krush') {
+    const orcGreen = '#65a30d';
+    const orcDark = '#3f6212';
+
+    // Iron-shod war boots
+    px(ctx, leftLegX - 1, leftLegY - 1, 7, 5, '#161326');
+    px(ctx, leftLegX, leftLegY, 5, 3, '#475569');
+    px(ctx, rightLegX - 1, rightLegY - 1, 7, 5, '#161326');
+    px(ctx, rightLegX, rightLegY, 5, 3, '#64748b');
+
+    // Broad muscular orc chest + spiked pauldron + war belt
+    px(ctx, -9, -15 + bob, 17, 12, '#161326');
+    px(ctx, -8, -14 + bob, 15, 10, orcGreen);
+    px(ctx, -8, -10 + bob, 15, 6, orcDark);
+    // Spiked metal shoulder armor
+    px(ctx, -10, -16 + bob, 7, 6, '#161326');
+    px(ctx, -9, -15 + bob, 5, 4, '#64748b');
+    px(ctx, -10, -18 + bob, 2, 3, '#e2e8f0'); // shoulder spike
+    px(ctx, -7, -18 + bob, 2, 3, '#e2e8f0');
+    // Leather war belt + palette war-paint sash
+    px(ctx, -8, -7 + bob, 15, 3, '#451a03');
+    px(ctx, -1, -7 + bob, 4, 3, col.accent);
+
+    // Fierce tusked orc head + Mohawk
+    px(ctx, -7, -24 + bob, 14, 10, '#161326');
+    px(ctx, -6, -23 + bob, 12, 8, orcGreen);
+    px(ctx, -3, -27 + bob, 6, 4, '#161326'); // Mohawk
+    px(ctx, -2, -26 + bob, 4, 3, col.headband);
+    // Pointy orc ear
+    px(ctx, -9, -21 + bob, 3, 3, orcDark);
+    // Fierce eyes & upward white tusks!
+    px(ctx, 0, -20 + bob, 2, 2, '#ef4444');
+    px(ctx, 3, -20 + bob, 2, 2, '#ef4444');
+    px(ctx, -1, -17 + bob, 2, 3, '#ffffff'); // left tusk
+    px(ctx, 4, -17 + bob, 2, 3, '#ffffff'); // right tusk
+
+    // Heavy Spiked Iron War-Mace held in hand!
+    if (anim === 'attack') {
+      px(ctx, 6, -13 + bob, 11, 3, '#78350f');
+      px(ctx, 14, -18 + bob, 10, 11, '#161326');
+      px(ctx, 15, -17 + bob, 8, 9, '#94a3b8');
+      px(ctx, 22, -19 + bob, 4, 3, '#fef08a');
+      px(ctx, 23, -13 + bob, 5, 4, '#bef264');
+      px(ctx, 21, -7 + bob, 4, 3, '#f97316');
+    } else {
+      const mx = 5 + armOffset;
+      const my = -12 + bob;
+      // Steel shaft
+      px(ctx, mx + 2, my - 7, 3, 12, '#161326');
+      px(ctx, mx + 3, my - 6, 1, 10, '#94a3b8');
+      // Spiked mace ball
+      px(ctx, mx - 1, my - 14, 9, 8, '#161326');
+      px(ctx, mx, my - 13, 7, 6, '#64748b');
+      px(ctx, mx + 1, my - 12, 3, 3, '#cbd5e1');
+      px(ctx, mx + 2, my - 16, 2, 2, '#f8fafc'); // top spike
+      px(ctx, mx + 8, my - 11, 2, 2, '#f8fafc'); // side spike
+      px(ctx, mx - 3, my - 11, 2, 2, '#f8fafc');
+      // Green orc fist
+      px(ctx, mx, my, 6, 5, '#161326');
+      px(ctx, mx + 1, my + 1, 4, 3, orcGreen);
+    }
+    return;
+  }
+
+  // ── 5. DRAGONKIN BRUTE IGNIS (Scaled Crimson Dragon-Body Hero with Wings, Horns & Tail!) ──
+  const flap = Math.round(Math.sin(time * 12) * 2);
+  const scaleMain = '#dc2626';
+  const scaleDark = '#991b1b';
+
+  // Spiky wagging dragon tail + flapping back wing!
+  px(ctx, -14, -8 + bob + flap, 7, 4, '#161326');
+  px(ctx, -13, -7 + bob + flap, 5, 2, scaleMain);
+  px(ctx, -15, -10 + bob + flap, 3, 3, '#facc15');
+  px(ctx, -14, -20 + bob - flap, 8, 9, '#161326');
+  px(ctx, -13, -19 + bob - flap, 6, 7, scaleDark);
+  px(ctx, -12, -17 + bob - flap, 4, 4, '#f97316');
+
+  // Clawed dragon legs
+  px(ctx, leftLegX - 1, leftLegY - 1, 7, 5, '#161326');
+  px(ctx, leftLegX, leftLegY, 5, 3, scaleDark);
+  px(ctx, rightLegX - 1, rightLegY - 1, 7, 5, '#161326');
+  px(ctx, rightLegX, rightLegY, 5, 3, scaleMain);
+  px(ctx, rightLegX + 4, rightLegY + 1, 2, 2, '#fef08a'); // toe claw
+
+  // Scaled dragon chest + golden belly plates
+  px(ctx, -8, -15 + bob, 16, 12, '#161326');
+  px(ctx, -7, -14 + bob, 14, 10, scaleMain);
+  px(ctx, -1, -13 + bob, 7, 8, '#facc15'); // golden dragon belly
+  px(ctx, 0, -10 + bob, 6, 1, '#d97706');
+  px(ctx, 0, -7 + bob, 6, 1, '#d97706');
+  px(ctx, -7, -6 + bob, 14, 2, col.tunic); // palette belt accent
+
+  // Horned Dragon Head & Extended Snout!
+  px(ctx, -6, -24 + bob, 15, 10, '#161326');
+  px(ctx, -5, -23 + bob, 13, 8, scaleMain);
+  px(ctx, 4, -20 + bob, 6, 5, '#161326'); // protruding dragon snout
+  px(ctx, 4, -19 + bob, 5, 3, scaleMain);
+  px(ctx, 7, -19 + bob, 2, 1, '#fde047'); // nostril spark
+  // Curved golden dragon horns
+  px(ctx, -7, -28 + bob, 4, 5, '#f59e0b');
+  px(ctx, -6, -29 + bob, 2, 2, '#fef08a');
+  px(ctx, -1, -27 + bob, 3, 4, '#f59e0b');
+  // Fierce golden dragon eye
+  px(ctx, 1, -21 + bob, 3, 3, '#fde047');
+  px(ctx, 2, -20 + bob, 1, 2, '#161326');
+
+  // Blazing fire claws!
+  if (anim === 'attack') {
+    px(ctx, 6, -14 + bob, 6, 6, '#f97316');
+    px(ctx, 10, -19 + bob, 15, 4, '#ef4444');
+    px(ctx, 13, -15 + bob, 14, 5, '#f97316');
+    px(ctx, 15, -14 + bob, 10, 3, '#fef08a');
+    px(ctx, 11, -10 + bob, 12, 3, '#facc15');
+  } else {
+    const cx = 4 + armOffset;
+    px(ctx, cx, -11 + bob, 6, 5, '#161326');
+    px(ctx, cx + 1, -10 + bob, 4, 3, scaleMain);
+    px(ctx, cx + 5, -11 + bob, 2, 4, '#f97316'); // glowing flame claws
+    px(ctx, cx + 6, -10 + bob, 1, 2, '#fef08a');
+  }
+}
+
 export function drawHero(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -384,34 +783,53 @@ export function drawHero(
   const cx = Math.round(x + 8);
   const by = Math.round(y + 18);
 
+  // Route monster-body heroes to their dedicated chunky 16-bit monster renderer!
+  if (isMonsterBodyHero(characterId)) {
+    ctx.save();
+    ctx.translate(cx, by);
+    ctx.scale(facing * squashX, squashY);
+    if (anim === 'teleport') {
+      ctx.globalAlpha = 0.65 + Math.sin(time * 40) * 0.35;
+    }
+    drawMonsterBodyHero(ctx, anim, paletteId, time, characterId);
+    ctx.restore();
+    return;
+  }
+
   const isFemale =
     characterId === 'valkyrie_aria' ||
     characterId === 'mage_lyra' ||
-    characterId === 'ranger_zara';
+    characterId === 'ranger_zara' ||
+    characterId === 'queen_pixelia' ||
+    characterId === 'frost_elena';
 
   const charHair =
-    characterId === 'valkyrie_aria'
+    characterId === 'valkyrie_aria' || characterId === 'queen_pixelia'
       ? '#facc15'
       : characterId === 'mage_lyra'
         ? '#c084fc'
-        : characterId === 'ranger_zara'
-          ? '#b45309'
-          : characterId === 'shadow_kael'
-            ? '#0f172a'
-            : col.hair;
+        : characterId === 'frost_elena'
+          ? '#7dd3fc'
+          : characterId === 'ranger_zara'
+            ? '#b45309'
+            : characterId === 'shadow_kael' || characterId === 'samurai_kenji'
+              ? '#0f172a'
+              : col.hair;
 
   const charTrim =
-    characterId === 'valkyrie_aria'
+    characterId === 'valkyrie_aria' || characterId === 'queen_pixelia'
       ? '#fde047'
-      : characterId === 'shadow_kael'
+      : characterId === 'shadow_kael' || characterId === 'frost_elena'
         ? '#38bdf8'
         : characterId === 'mage_lyra'
           ? '#e879f9'
           : characterId === 'paladin_rohan'
             ? '#facc15'
-            : characterId === 'ranger_zara'
-              ? '#4ade80'
-              : col.accent;
+            : characterId === 'samurai_kenji'
+              ? '#fb923c'
+              : characterId === 'ranger_zara'
+                ? '#4ade80'
+                : col.accent;
 
   ctx.save();
   ctx.translate(cx, by);
@@ -420,9 +838,35 @@ export function drawHero(
   // Sliding pose (compact low profile!)
   if (anim === 'slide') {
     px(ctx, -9, -9, 18, 8, '#161326');
-    px(ctx, -8, -8, 16, 6, col.tunic);
+    px(
+      ctx,
+      -8,
+      -8,
+      16,
+      6,
+      characterId === 'queen_pixelia'
+        ? '#ec4899'
+        : characterId === 'frost_elena'
+          ? '#0284c7'
+          : characterId === 'samurai_kenji'
+            ? '#991b1b'
+            : col.tunic
+    );
     px(ctx, 2, -10, 7, 6, characterId === 'paladin_rohan' ? '#cbd5e1' : col.skin);
-    px(ctx, 1, -11, 8, 3, characterId === 'shadow_kael' ? '#1e293b' : col.headband);
+    px(
+      ctx,
+      1,
+      -11,
+      8,
+      3,
+      characterId === 'queen_pixelia'
+        ? '#facc15'
+        : characterId === 'shadow_kael'
+          ? '#1e293b'
+          : characterId === 'samurai_kenji'
+            ? '#dc2626'
+            : col.headband
+    );
     if (isFemale) {
       px(ctx, -5, -10, 6, 3, charHair);
     }
@@ -479,6 +923,23 @@ export function drawHero(
     px(ctx, -11, -13 + bob, 6, 9, '#161326');
     px(ctx, -10, -12 + bob + Math.max(0, tailWave), 5, 7, '#15803d');
     px(ctx, -9, -11 + bob, 3, 4, '#22c55e');
+  } else if (characterId === 'queen_pixelia') {
+    // Flowing golden royal hair + pink/gold royal mantle cape!
+    px(ctx, -12, -13 + bob, 7, 10, '#161326');
+    px(ctx, -11, -12 + bob + Math.max(0, tailWave), 6, 8, '#db2777');
+    px(ctx, -11, -6 + bob + Math.max(0, tailWave), 6, 2, '#fde047');
+    px(ctx, -10, -20 + bob + tailWave, 5, 9, '#161326');
+    px(ctx, -9, -19 + bob + tailWave, 4, 8, '#facc15');
+  } else if (characterId === 'samurai_kenji') {
+    // Flowing crimson samurai battle sash
+    px(ctx, -11, -12 + bob + tailWave, 6, 4, '#dc2626');
+    px(ctx, -13, -10 + bob - tailWave, 4, 3, '#f59e0b');
+  } else if (characterId === 'frost_elena') {
+    // Shimmering icy crystal cloak + flowing glacier hair
+    px(ctx, -12, -13 + bob, 7, 10, '#161326');
+    px(ctx, -11, -12 + bob + Math.max(0, tailWave), 6, 8, '#0284c7');
+    px(ctx, -10, -11 + bob, 4, 5, '#bae6fd');
+    px(ctx, -10, -19 + bob + tailWave, 4, 7, '#7dd3fc');
   }
 
   // Legs & boots
@@ -506,13 +967,17 @@ export function drawHero(
   const rightLegY = anim === 'jump' ? -3 : -4;
 
   const bootColor =
-    characterId === 'shadow_kael'
+    characterId === 'shadow_kael' || characterId === 'samurai_kenji'
       ? '#334155'
       : characterId === 'paladin_rohan'
         ? '#cbd5e1'
-        : characterId === 'ranger_zara'
-          ? '#78350f'
-          : '#f8fafc';
+        : characterId === 'queen_pixelia'
+          ? '#fde047'
+          : characterId === 'frost_elena'
+            ? '#bae6fd'
+            : characterId === 'ranger_zara'
+              ? '#78350f'
+              : '#f8fafc';
 
   px(ctx, leftLegX - 1, leftLegY - 1, 6, 5, '#161326');
   px(ctx, leftLegX, leftLegY, 4, 3, bootColor);
@@ -520,9 +985,30 @@ export function drawHero(
   px(ctx, rightLegX, rightLegY, 4, 3, bootColor);
   px(ctx, rightLegX + 2, rightLegY + 2, 2, 1, charTrim);
 
-  // Torso / tunic / armor / robe
+  // Torso / tunic / armor / robe / royal gown
   px(ctx, -6, -12 + bob, 12, 9, '#161326');
-  if (characterId === 'paladin_rohan') {
+  if (characterId === 'queen_pixelia') {
+    // Iconic Queen Pixelia royal pink gown + flared hem + golden sash!
+    px(ctx, -6, -11 + bob, 12, 9, '#ec4899');
+    px(ctx, -7, -6 + bob, 14, 4, '#161326');
+    px(ctx, -6, -6 + bob, 12, 3, '#ec4899');
+    px(ctx, -3, -11 + bob, 6, 8, '#f472b6');
+    px(ctx, -5, -8 + bob, 10, 2, '#fde047'); // golden sash
+    px(ctx, 0, -10 + bob, 2, 2, col.accent); // palette brooch jewel
+  } else if (characterId === 'samurai_kenji') {
+    // Crimson-gold lacquered samurai armor plates
+    px(ctx, -5, -11 + bob, 10, 7, '#991b1b');
+    px(ctx, -5, -10 + bob, 10, 2, '#dc2626');
+    px(ctx, -5, -7 + bob, 10, 2, '#1e293b');
+    px(ctx, -1, -11 + bob, 3, 6, '#f59e0b');
+    px(ctx, 0, -7 + bob, 2, 2, col.accent);
+  } else if (characterId === 'frost_elena') {
+    // Ice Empress frost robe with sparkling diamond hem
+    px(ctx, -5, -11 + bob, 10, 8, '#0284c7');
+    px(ctx, -6, -5 + bob, 12, 2, '#bae6fd');
+    px(ctx, -2, -11 + bob, 5, 7, '#38bdf8');
+    px(ctx, 0, -9 + bob, 2, 3, '#ffffff');
+  } else if (characterId === 'paladin_rohan') {
     // Plated steel knight chestplate + palette crest
     px(ctx, -5, -11 + bob, 10, 7, '#cbd5e1');
     px(ctx, -5, -7 + bob, 10, 3, '#64748b');
@@ -561,7 +1047,7 @@ export function drawHero(
     px(ctx, 0, -6 + bob, 3, 2, col.accent);
   }
 
-  // Head & Character-specific Hair / Helmet / Hat / Hood
+  // Head & Character-specific Hair / Helmet / Crown / Hat / Hood
   px(ctx, -6, -21 + bob, 12, 10, '#161326');
   if (characterId === 'paladin_rohan') {
     // Steel knight helmet + glowing visor + palette crest plume
@@ -579,10 +1065,40 @@ export function drawHero(
     px(ctx, -2, -17 + bob, 7, 3, col.skin); // narrow eye band
     px(ctx, -6, -22 + bob, 12, 3, '#0f172a');
     px(ctx, -6, -19 + bob, 12, 2, col.headband);
+  } else if (characterId === 'samurai_kenji') {
+    // Horned crimson samurai kabuto helmet + golden crescent crest!
+    px(ctx, -5, -20 + bob, 10, 8, col.skin);
+    px(ctx, -7, -23 + bob, 14, 5, '#161326');
+    px(ctx, -6, -22 + bob, 12, 4, '#991b1b');
+    px(ctx, -7, -19 + bob, 3, 6, '#7f1d1d'); // kabuto neck guard
+    // Golden samurai crescent horns!
+    px(ctx, -2, -26 + bob, 2, 4, '#facc15');
+    px(ctx, 3, -26 + bob, 2, 4, '#facc15');
+    px(ctx, 0, -24 + bob, 3, 2, '#fef08a');
+    px(ctx, -5, -14 + bob, 10, 2, '#1e293b'); // dark samurai chin mask
   } else {
     // Human face
     px(ctx, -5, -20 + bob, 10, 8, col.skin);
-    if (characterId === 'valkyrie_aria') {
+    if (characterId === 'queen_pixelia') {
+      // Queen Pixelia golden side locks + 3-point Royal Crown!
+      px(ctx, -6, -22 + bob, 12, 4, '#facc15');
+      px(ctx, -7, -21 + bob, 3, 9, '#facc15');
+      px(ctx, 4, -20 + bob, 2, 5, '#facc15');
+      // 3-point golden Royal Crown
+      px(ctx, -5, -26 + bob, 10, 5, '#161326');
+      px(ctx, -4, -25 + bob, 8, 3, '#f59e0b');
+      px(ctx, -4, -27 + bob, 2, 2, '#fef08a');
+      px(ctx, -1, -28 + bob, 2, 3, '#fef08a');
+      px(ctx, 2, -27 + bob, 2, 2, '#fef08a');
+      px(ctx, -1, -24 + bob, 2, 2, '#ec4899'); // royal ruby gem
+    } else if (characterId === 'frost_elena') {
+      // Flowing ice-blue hair + crystal tiara!
+      px(ctx, -6, -22 + bob, 12, 4, '#7dd3fc');
+      px(ctx, -7, -20 + bob, 3, 8, '#38bdf8');
+      px(ctx, -4, -25 + bob, 8, 3, '#bae6fd');
+      px(ctx, -1, -27 + bob, 3, 3, '#ffffff');
+      px(ctx, 0, -26 + bob, 1, 2, '#38bdf8');
+    } else if (characterId === 'valkyrie_aria') {
       // Golden bangs + winged tiara circlet
       px(ctx, -6, -22 + bob, 12, 4, charHair);
       px(ctx, -7, -20 + bob, 3, 6, charHair);
@@ -644,45 +1160,97 @@ export function drawHero(
     px(ctx, 0, -16 + bob, 1, 1, '#ffffff');
     px(ctx, 3, -16 + bob, 1, 1, '#ffffff');
     if (isFemale) {
-      // Cute rosy cheek pixel for female heroes
+      // Cute rosy cheek pixel for female & royal heroes
       px(ctx, -2, -14 + bob, 1, 1, '#fb7185');
       px(ctx, 4, -14 + bob, 1, 1, '#fb7185');
     }
   }
 
-  // Gloves & Character-Themed Weapon Slash / Action Visuals
+  // Gloves, Held Signature Weapons & Character-Themed Weapon Slash / Action Visuals
   if (anim === 'push') {
     px(ctx, 5, -12 + bob, 6, 6, '#161326');
     px(ctx, 6, -11 + bob, 4, 4, '#ffffff');
   } else if (anim === 'freeze') {
     px(ctx, 4, -18 + bob, 6, 6, '#161326');
-    px(ctx, 5, -17 + bob, 4, 4, characterId === 'mage_lyra' ? '#c084fc' : '#38bdf8');
+    px(
+      ctx,
+      5,
+      -17 + bob,
+      4,
+      4,
+      characterId === 'mage_lyra'
+        ? '#c084fc'
+        : characterId === 'queen_pixelia'
+          ? '#f472b6'
+          : '#38bdf8'
+    );
     px(ctx, 6, -16 + bob, 2, 2, '#ffffff');
   } else if (anim === 'attack') {
     const slashOuter =
-      characterId === 'shadow_kael'
+      characterId === 'shadow_kael' || characterId === 'frost_elena'
         ? '#38bdf8'
         : characterId === 'mage_lyra'
           ? '#c084fc'
-          : characterId === 'ranger_zara'
-            ? '#4ade80'
-            : characterId === 'paladin_rohan'
-              ? '#f97316'
-              : '#fef08a';
+          : characterId === 'queen_pixelia'
+            ? '#f472b6'
+            : characterId === 'samurai_kenji'
+              ? '#ef4444'
+              : characterId === 'ranger_zara'
+                ? '#4ade80'
+                : characterId === 'paladin_rohan'
+                  ? '#f97316'
+                  : '#fef08a';
     const slashInner =
-      characterId === 'valkyrie_aria'
-        ? '#facc15'
-        : characterId === 'paladin_rohan'
-          ? '#fde047'
-          : '#38bdf8';
+      characterId === 'valkyrie_aria' ||
+      characterId === 'paladin_rohan' ||
+      characterId === 'queen_pixelia' ||
+      characterId === 'samurai_kenji'
+        ? '#fde047'
+        : '#38bdf8';
     px(ctx, 5, -12 + bob, 5, 5, '#ffffff');
     px(ctx, 9, -18 + bob, 14, 3, slashOuter);
     px(ctx, 13, -15 + bob, 12, 4, '#ffffff');
     px(ctx, 10, -11 + bob, 13, 3, slashInner);
   } else {
     const armOffset = anim === 'run' ? (runCycle % 2 === 0 ? 1 : -2) : 0;
-    px(ctx, 3 + armOffset, -10 + bob, 5, 5, '#161326');
-    px(ctx, 4 + armOffset, -9 + bob, 3, 3, characterId === 'shadow_kael' ? '#475569' : '#ffffff');
+    const gx = 3 + armOffset;
+    const gy = -10 + bob;
+
+    // Signature visible held weapons for Queen Pixelia, Samurai Kenji & Frost Elena!
+    if (characterId === 'queen_pixelia') {
+      // Royal Star Scepter held upright!
+      px(ctx, gx + 3, gy - 11, 3, 15, '#161326');
+      px(ctx, gx + 4, gy - 10, 1, 13, '#f59e0b');
+      px(ctx, gx + 2, gy - 14, 5, 5, '#fde047');
+      px(ctx, gx + 3, gy - 13, 3, 3, '#f472b6');
+      px(ctx, gx + 4, gy - 12, 1, 1, '#ffffff');
+    } else if (characterId === 'samurai_kenji') {
+      // Gleaming Samurai Katana held upright!
+      px(ctx, gx + 3, gy - 13, 3, 14, '#161326');
+      px(ctx, gx + 4, gy - 12, 2, 10, '#e2e8f0');
+      px(ctx, gx + 4, gy - 11, 1, 8, '#ffffff');
+      px(ctx, gx + 2, gy - 2, 5, 2, '#f59e0b'); // gold tsuba guard
+    } else if (characterId === 'frost_elena') {
+      // Glowing Crystal Ice Staff held upright!
+      px(ctx, gx + 3, gy - 11, 3, 15, '#161326');
+      px(ctx, gx + 4, gy - 10, 1, 13, '#bae6fd');
+      px(ctx, gx + 2, gy - 15, 5, 6, '#38bdf8');
+      px(ctx, gx + 3, gy - 14, 3, 4, '#e0f2fe');
+    }
+
+    px(ctx, gx, gy, 5, 5, '#161326');
+    px(
+      ctx,
+      gx + 1,
+      gy + 1,
+      3,
+      3,
+      characterId === 'shadow_kael' || characterId === 'samurai_kenji'
+        ? '#475569'
+        : characterId === 'queen_pixelia'
+          ? '#fde6cc'
+          : '#ffffff'
+    );
   }
 
   ctx.restore();

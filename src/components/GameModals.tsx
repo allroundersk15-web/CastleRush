@@ -620,12 +620,14 @@ export const SkinsModal: React.FC<SkinsModalProps> = ({
   onClose,
 }) => {
   const [subTab, setSubTab] = useState<'characters' | 'colors'>('characters');
-  const [genderFilter, setGenderFilter] = useState<'all' | 'Male' | 'Female'>('all');
+  const [genderFilter, setGenderFilter] = useState<'all' | 'Male' | 'Female' | 'Queen' | 'Monster'>('all');
   const tokenCount = save.secretButtonsCollected.length;
 
-  const filteredCharacters = HERO_CHARACTERS.filter(
-    (ch) => genderFilter === 'all' || ch.gender === genderFilter
-  );
+  const filteredCharacters = HERO_CHARACTERS.filter((ch) => {
+    if (genderFilter === 'all') return true;
+    if (genderFilter === 'Female') return ch.gender === 'Female' || ch.gender === 'Queen';
+    return ch.gender === genderFilter;
+  });
 
   return (
     <div className="fixed inset-0 z-50 bg-black/78 flex items-center justify-center p-3 sm:p-5">
@@ -681,21 +683,21 @@ export const SkinsModal: React.FC<SkinsModalProps> = ({
             <>
               <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#243254]">
                 <span className="text-[11px] font-mono-ui text-slate-300">
-                  Male &amp; Female heroes with unique combat &amp; movement abilities.
+                  Heroes, Queen Pixelia &amp; Monster-Body Brutes with unique abilities.
                 </span>
-                <div className="flex items-center gap-1.5">
-                  {(['all', 'Male', 'Female'] as const).map((g) => (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(['all', 'Male', 'Female', 'Queen', 'Monster'] as const).map((g) => (
                     <button
                       key={g}
                       type="button"
                       onClick={() => setGenderFilter(g)}
-                      className={`px-2.5 py-1 text-[10px] font-pixel border cursor-pointer ${
+                      className={`px-2 py-1 text-[10px] font-pixel border cursor-pointer ${
                         genderFilter === g
                           ? 'bg-[#253c70] border-amber-400 text-amber-200'
                           : 'bg-[#121c36] border-[#2e406d] text-slate-300 hover:border-slate-400'
                       }`}
                     >
-                      {g === 'all' ? 'All' : g}
+                      {g === 'all' ? 'All' : g === 'Monster' ? 'Monsters' : g}
                     </button>
                   ))}
                 </div>
@@ -731,7 +733,13 @@ export const SkinsModal: React.FC<SkinsModalProps> = ({
                             </span>
                             <span
                               className={`font-pixel text-[10px] shrink-0 ${
-                                ch.gender === 'Female' ? 'text-pink-300' : 'text-sky-300'
+                                ch.gender === 'Queen'
+                                  ? 'text-amber-300'
+                                  : ch.gender === 'Monster'
+                                    ? 'text-emerald-300'
+                                    : ch.gender === 'Female'
+                                      ? 'text-pink-300'
+                                      : 'text-sky-300'
                               }`}
                             >
                               {ch.gender}

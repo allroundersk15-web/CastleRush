@@ -79,6 +79,14 @@ const VALID_CHARACTERS: HeroCharacterId[] = [
   'mage_lyra',
   'paladin_rohan',
   'ranger_zara',
+  'queen_pixelia',
+  'samurai_kenji',
+  'frost_elena',
+  'caveman_gronk',
+  'slime_king_blop',
+  'golem_titan',
+  'orc_krush',
+  'drake_ignis',
 ];
 
 export function loadSaveData(): SaveData {

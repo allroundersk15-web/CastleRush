@@ -459,8 +459,17 @@ export class OneButtonEngine {
 
   private getConfiguredMaxCombatHp(): number {
     if (this.challengeId === 'one_life') return 30;
-    const leoBonus = this.character === 'knight_leo' ? 30 : 0;
-    return 150 + leoBonus + (this.hasPowerUp('vitality_boost') ? 75 : 0);
+    const charHpBonus =
+      this.character === 'golem_titan'
+        ? 90
+        : this.character === 'caveman_gronk'
+          ? 50
+          : this.character === 'queen_pixelia' || this.character === 'orc_krush'
+            ? 40
+            : this.character === 'knight_leo'
+              ? 30
+              : 0;
+    return 150 + charHpBonus + (this.hasPowerUp('vitality_boost') ? 75 : 0);
   }
 
   private hasPowerUp(id: PowerUpId): boolean {
@@ -1136,7 +1145,10 @@ export class OneButtonEngine {
     }
 
     this.inputBufferTimer = 0;
-    this.actionCooldownTimer = this.character === 'shadow_kael' ? 0.1 : ACTION_COOLDOWN;
+    this.actionCooldownTimer =
+      this.character === 'shadow_kael' || this.character === 'samurai_kenji'
+        ? 0.1
+        : ACTION_COOLDOWN;
 
     switch (cand.actionType) {
       case 'JUMP':
@@ -1166,8 +1178,13 @@ export class OneButtonEngine {
   private executeJump(markerId?: string): void {
     const marker = this.stage.jumpMarkers.find((m) => m.id === markerId);
     const boost = marker?.boost ?? 1.0;
-    const ariaJumpMult = this.character === 'valkyrie_aria' ? 1.12 : 1.0;
-    this.hero.vy = JUMP_VY * boost * ariaJumpMult;
+    const charJumpMult =
+      this.character === 'slime_king_blop'
+        ? 1.16
+        : this.character === 'valkyrie_aria'
+          ? 1.12
+          : 1.0;
+    this.hero.vy = JUMP_VY * boost * charJumpMult;
     this.hero.grounded = false;
     this.hero.coyoteTimer = 0;
     this.hero.anim = 'jump';
@@ -1192,7 +1209,9 @@ export class OneButtonEngine {
   private executeFreeze(): void {
     const usedChronoCrystal = this.hasPowerUp('freeze_plus');
     const baseFreeze = usedChronoCrystal ? EXTENDED_FREEZE_DURATION : BASE_FREEZE_DURATION;
-    this.freezeTimer = baseFreeze + (this.character === 'mage_lyra' ? 1.2 : 0);
+    const charFreezeBonus =
+      this.character === 'frost_elena' ? 1.5 : this.character === 'mage_lyra' ? 1.2 : 0;
+    this.freezeTimer = baseFreeze + charFreezeBonus;
     this.freezeUsedChrono = usedChronoCrystal;
     if (usedChronoCrystal) {
       this.runUsedPowerUps.add('freeze_plus');
@@ -1229,9 +1248,11 @@ export class OneButtonEngine {
       y: this.hero.y - 16,
       text: usedChronoCrystal
         ? 'CHRONO 4.2s!'
-        : this.character === 'mage_lyra'
-          ? 'CHRONO FREEZE!'
-          : 'TIME FROZEN!',
+        : this.character === 'frost_elena'
+          ? 'GLACIAL FREEZE!'
+          : this.character === 'mage_lyra'
+            ? 'CHRONO FREEZE!'
+            : 'TIME FROZEN!',
       color: this.character === 'mage_lyra' ? '#e879f9' : '#7dd3fc',
       life: 0.9,
     });
@@ -1522,7 +1543,11 @@ export class OneButtonEngine {
   private onChapterBossDefeated(boss: RuntimeEnemy): void {
     const baseBonus = boss.kind === 'boss_eater' ? 30 : 18;
     const bonusCoins =
-      this.character === 'ranger_zara' ? Math.ceil(baseBonus * 1.5) : baseBonus;
+      this.character === 'ranger_zara'
+        ? Math.ceil(baseBonus * 1.5)
+        : this.character === 'queen_pixelia'
+          ? Math.ceil(baseBonus * 1.25)
+          : baseBonus;
     this.stageCoins += bonusCoins;
     this.combatStanceTimer = 0;
     this.spawnParticles(boss.x + boss.w / 2, boss.y + boss.h / 2, '#facc15', 38, 155);
@@ -1548,24 +1573,34 @@ export class OneButtonEngine {
             ? 3
             : 2;
     const coinDrop =
-      this.character === 'ranger_zara' ? Math.ceil(baseDrop * 1.5) : baseDrop;
+      this.character === 'ranger_zara'
+        ? Math.ceil(baseDrop * 1.5)
+        : this.character === 'queen_pixelia'
+          ? Math.ceil(baseDrop * 1.25)
+          : baseDrop;
     this.stageCoins += coinDrop;
     audioManager.playCoin();
 
-    // Healing Elixir Power-Up: Restore combat health on every monster/soldier/boss kill!
-    if (this.hasPowerUp('health_regen') && this.hero.combatHp < this.hero.maxCombatHp) {
-      const restoreAmt = enemy.isBoss ? 50 : 35;
+    // Healing Elixir Power-Up + Queen Pixelia / Orc Krush Kill-Heal abilities!
+    const elixirHeal = this.hasPowerUp('health_regen') ? (enemy.isBoss ? 50 : 35) : 0;
+    const charKillHeal =
+      this.character === 'queen_pixelia' ? 25 : this.character === 'orc_krush' ? 20 : 0;
+    const totalHeal = elixirHeal + charKillHeal;
+    if (totalHeal > 0 && this.hero.combatHp < this.hero.maxCombatHp) {
       const before = this.hero.combatHp;
-      this.hero.combatHp = Math.min(this.hero.maxCombatHp, this.hero.combatHp + restoreAmt);
+      this.hero.combatHp = Math.min(this.hero.maxCombatHp, this.hero.combatHp + totalHeal);
       const gained = this.hero.combatHp - before;
       if (gained > 0) {
-        this.runUsedPowerUps.add('health_regen');
-        this.spawnParticles(this.hero.x + this.hero.w / 2, this.hero.y + 6, '#4ade80', 12, 70);
+        if (elixirHeal > 0) {
+          this.runUsedPowerUps.add('health_regen');
+        }
+        const healColor = this.character === 'queen_pixelia' ? '#f472b6' : '#4ade80';
+        this.spawnParticles(this.hero.x + this.hero.w / 2, this.hero.y + 6, healColor, 12, 70);
         this.floatingTexts.push({
           x: this.hero.x - 10,
           y: this.hero.y - 22,
           text: `+${gained} HP`,
-          color: '#4ade80',
+          color: healColor,
           life: 0.95,
         });
       }
@@ -1602,21 +1637,39 @@ export class OneButtonEngine {
       this.combatStanceTimer = 0.6;
 
       let attackDmg = 1;
-      if (this.character === 'shadow_kael') {
-        attackDmg += 1;
+      if (
+        this.character === 'shadow_kael' ||
+        this.character === 'samurai_kenji' ||
+        this.character === 'drake_ignis'
+      ) {
+        attackDmg = 2;
       } else if (
         this.character === 'paladin_rohan' &&
         (enemy.isBoss || enemy.kind.includes('dragon'))
+      ) {
+        attackDmg = 2;
+      } else if (
+        this.character === 'caveman_gronk' &&
+        (enemy.kind === 'soldier' ||
+          enemy.kind === 'archer' ||
+          enemy.kind === 'goblin' ||
+          enemy.kind === 'slime' ||
+          enemy.kind === 'crab')
       ) {
         attackDmg = 2;
       }
 
       this.damageEnemy(enemy, attackDmg, false);
 
-      // Keep crisp sword-duel spacing so enemy doesn't crowd into hero's body
+      // Keep crisp sword/hammer-duel spacing so enemy doesn't crowd into hero's body
       if (enemy.alive && enemy.kind !== 'boss_eater') {
         const pushDir = enemyCx >= heroCx ? 1 : -1;
-        const pushDist = this.character === 'knight_leo' ? 18 : 10;
+        const pushDist =
+          this.character === 'caveman_gronk'
+            ? 24
+            : this.character === 'knight_leo'
+              ? 18
+              : 10;
         if (Math.abs(enemyCx - heroCx) < 34) {
           enemy.x = Math.max(
             enemy.patrolMinX - 18,
@@ -1641,6 +1694,24 @@ export class OneButtonEngine {
     this.triggerShake(4.5, 0.2);
     this.triggerFlash('#fde047', 0.12);
 
+    const healOrcOnCounter = () => {
+      if (this.character === 'orc_krush' && this.hero.combatHp < this.hero.maxCombatHp) {
+        const before = this.hero.combatHp;
+        this.hero.combatHp = Math.min(this.hero.maxCombatHp, this.hero.combatHp + 20);
+        const healed = this.hero.combatHp - before;
+        if (healed > 0) {
+          this.spawnParticles(this.hero.x + 8, this.hero.y + 6, '#84cc16', 10, 75);
+          this.floatingTexts.push({
+            x: this.hero.x - 6,
+            y: this.hero.y - 26,
+            text: `RAGE +${healed} HP`,
+            color: '#bef264',
+            life: 0.9,
+          });
+        }
+      }
+    };
+
     // 1. Reflect incoming projectile right back!
     const proj = this.projectiles.find(
       (p) => p.active && !p.reflected && (p.id === targetId || Math.abs(p.x - (this.hero.x + 7)) < 102)
@@ -1649,6 +1720,7 @@ export class OneButtonEngine {
       proj.reflected = true;
       proj.vx = Math.abs(proj.vx) > 0 ? -proj.vx * 1.65 : 260;
       proj.vy = 0;
+      healOrcOnCounter();
       this.spawnParticles(proj.x, proj.y, '#fef08a', 16, 120);
       this.floatingTexts.push({
         x: this.hero.x - 4,
@@ -1666,13 +1738,21 @@ export class OneButtonEngine {
       this.hero.facing = target.x + target.w / 2 >= this.hero.x + this.hero.w / 2 ? 1 : -1;
       this.combatStanceTimer = 0.6;
       let dmg = target.isBoss ? 2 : target.hp;
-      if (this.character === 'shadow_kael' && target.isBoss) {
+      if (this.character === 'orc_krush' && target.isBoss) {
+        dmg += 2;
+      } else if (
+        (this.character === 'shadow_kael' || this.character === 'samurai_kenji') &&
+        target.isBoss
+      ) {
         dmg += 1;
       } else if (
         this.character === 'paladin_rohan' &&
         (target.isBoss || target.kind.includes('dragon'))
       ) {
         dmg = Math.max(dmg, 3);
+      }
+      if (target.isBoss) {
+        healOrcOnCounter();
       }
       this.damageEnemy(target, dmg, true);
       if (target.isBoss && target.alive) {
@@ -1787,20 +1867,25 @@ export class OneButtonEngine {
       this.projectiles.some((p) => p.active) ||
       this.beams.some((b) => b.active);
 
-    // Healing Elixir Power-Up: Steady passive HP regeneration!
+    // Healing Elixir Power-Up & King Blop Jelly Bounce: Steady passive HP regeneration!
+    const hasElixirRegen = this.hasPowerUp('health_regen');
+    const hasSlimeRegen = this.character === 'slime_king_blop';
     if (
-      this.hasPowerUp('health_regen') &&
+      (hasElixirRegen || hasSlimeRegen) &&
       this.hero.combatHp > 0 &&
       this.hero.combatHp < this.hero.maxCombatHp
     ) {
-      const rate = this.inCombat ? 4.5 : 10.5;
+      const rate =
+        (hasElixirRegen ? (this.inCombat ? 4.5 : 10.5) : 0) + (hasSlimeRegen ? 3.5 : 0);
       this.regenAccum += simDt * rate;
       this.regenVisualTimer += simDt;
       if (this.regenAccum >= 1) {
         const healInt = Math.floor(this.regenAccum);
         this.regenAccum -= healInt;
         this.hero.combatHp = Math.min(this.hero.maxCombatHp, this.hero.combatHp + healInt);
-        this.runUsedPowerUps.add('health_regen');
+        if (hasElixirRegen) {
+          this.runUsedPowerUps.add('health_regen');
+        }
         if (this.regenVisualTimer >= 1.35) {
           this.regenVisualTimer = 0;
           this.spawnParticles(this.hero.x + this.hero.w / 2, this.hero.y + 8, '#4ade80', 4, 38);
@@ -2548,7 +2633,19 @@ export class OneButtonEngine {
       if (
         this.aabbOverlap(this.hero.x + 2, this.hero.y + 2, this.hero.w - 4, this.hero.h - 4, b.x, b.y, b.w, b.h)
       ) {
-        this.damageHeroCombat(b.damage, b.kind === 'flamethrower' ? 'BURNED!' : 'ZAPPED!');
+        if (b.kind === 'flamethrower' && this.character === 'drake_ignis') {
+          this.hero.invulnTimer = Math.max(this.hero.invulnTimer, 0.35);
+          this.spawnParticles(this.hero.x + 8, this.hero.y + 8, '#facc15', 6, 55);
+          this.floatingTexts.push({
+            x: this.hero.x - 10,
+            y: this.hero.y - 16,
+            text: 'FIRE IMMUNE!',
+            color: '#facc15',
+            life: 0.7,
+          });
+        } else {
+          this.damageHeroCombat(b.damage, b.kind === 'flamethrower' ? 'BURNED!' : 'ZAPPED!');
+        }
       }
     }
   }
@@ -2702,12 +2799,23 @@ export class OneButtonEngine {
             if (this.airTeleportDrop) {
               this.airTeleportDrop = false;
               this.combatHudTimer = 3.2;
-              this.spawnParticles(this.hero.x + 7, this.hero.y + this.hero.h, '#fb7185', 14, 90);
-              const airFallDmg = this.character === 'valkyrie_aria' ? 12 : 25;
-              this.damageHeroCombat(
-                airFallDmg,
-                this.character === 'valkyrie_aria' ? 'SOFT FALL!' : 'AIR FALL!'
-              );
+              if (this.character === 'slime_king_blop' || this.character === 'drake_ignis') {
+                this.spawnParticles(this.hero.x + 7, this.hero.y + this.hero.h, '#4ade80', 10, 75);
+                this.floatingTexts.push({
+                  x: this.hero.x - 10,
+                  y: this.hero.y - 14,
+                  text: this.character === 'slime_king_blop' ? 'JELLY BOUNCE!' : 'DRAGON WINGS!',
+                  color: '#4ade80',
+                  life: 0.9,
+                });
+              } else {
+                this.spawnParticles(this.hero.x + 7, this.hero.y + this.hero.h, '#fb7185', 14, 90);
+                const airFallDmg = this.character === 'valkyrie_aria' ? 12 : 25;
+                this.damageHeroCombat(
+                  airFallDmg,
+                  this.character === 'valkyrie_aria' ? 'SOFT FALL!' : 'AIR FALL!'
+                );
+              }
             }
           }
           if (
@@ -2778,18 +2886,23 @@ export class OneButtonEngine {
           if (this.character === 'ranger_zara') {
             this.zaraCoinParity = (this.zaraCoinParity + 1) % 2;
             coinGain = this.zaraCoinParity === 0 ? 2 : 1;
+          } else if (this.character === 'queen_pixelia') {
+            this.zaraCoinParity = (this.zaraCoinParity + 1) % 4;
+            coinGain = this.zaraCoinParity === 0 ? 2 : 1;
           }
           this.stageCoins += coinGain;
           audioManager.playCoin();
           this.spawnParticles(c.x + 4, c.y + 4, '#facc15', 5, 50);
         } else if (c.kind === 'star') {
           this.starsCollected++;
-          this.stageCoins += this.character === 'ranger_zara' ? 5 : 3;
+          this.stageCoins +=
+            this.character === 'ranger_zara' ? 5 : this.character === 'queen_pixelia' ? 4 : 3;
           audioManager.playStar();
           this.spawnParticles(c.x + 5, c.y + 5, '#fef08a', 8, 65);
         } else if (c.kind === 'secret_button') {
           this.secretCollected = true;
-          this.stageCoins += this.character === 'ranger_zara' ? 15 : 10;
+          this.stageCoins +=
+            this.character === 'ranger_zara' ? 15 : this.character === 'queen_pixelia' ? 13 : 10;
           audioManager.playSecret();
           this.vibrate(25);
           this.spawnParticles(c.x + 6, c.y + 6, '#ef4444', 14, 90);
@@ -3085,8 +3198,15 @@ export class OneButtonEngine {
       return;
     }
 
-    const finalDmg =
-      this.character === 'paladin_rohan' ? Math.max(1, Math.round(amount * 0.75)) : amount;
+    const dmgMult =
+      this.character === 'golem_titan'
+        ? 0.65
+        : this.character === 'paladin_rohan'
+          ? 0.75
+          : this.character === 'frost_elena'
+            ? 0.8
+            : 1.0;
+    const finalDmg = Math.max(1, Math.round(amount * dmgMult));
     this.mistakes++;
     this.hero.combatHp = Math.max(0, this.hero.combatHp - finalDmg);
     if (this.hasPowerUp('vitality_boost')) {

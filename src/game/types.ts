@@ -104,7 +104,7 @@ export const POWER_UPS: PowerUpMeta[] = [
     cost: 40,
     shortTag: '+75 MAX HP · 1 GAME',
     usageType: 'single_run',
-    description: 'Boosts Hero Combat Health by +75 HP for 1 full game. Repurchase for the next game.',
+    description: 'Boosts Hero Combat Health by +75 HP when ON for 1 game. Turn OFF to save; repurchase after playing.',
     accent: '#ef4444',
   },
   {
@@ -113,25 +113,25 @@ export const POWER_UPS: PowerUpMeta[] = [
     cost: 55,
     shortTag: 'HP RESTORE · 1 GAME',
     usageType: 'single_run',
-    description: 'Restores +35 HP on every kill & steadily heals HP for 1 full game. Repurchase for next game.',
+    description: 'Restores +35 HP per kill & heals steadily when ON for 1 game. Turn OFF to save; repurchase after playing.',
     accent: '#22c55e',
   },
   {
     id: 'reverse_ability',
     name: 'Reverse Ability',
     cost: 35,
-    shortTag: 'SHIFT/LEFT · 1 GAME',
+    shortTag: 'HUD BTN · 1 GAME',
     usageType: 'single_run',
-    description: 'Flip running direction unlimited times during 1 full game. Repurchase for next game.',
+    description: 'Adds in-game Reverse button & Shift/Left key for 1 game. Repurchase after use; unused stays saved.',
     accent: '#2dd4bf',
   },
   {
     id: 'shield_charm',
     name: 'Royal Shield',
     cost: 50,
-    shortTag: 'SHIELD · 1 GAME',
+    shortTag: 'TRAPS + 12s REGEN',
     usageType: 'single_run',
-    description: 'Blocks a monster/boss hit in every environment of 1 full game. Repurchase for next game.',
+    description: 'Blocks traps, pits & monster hits, and regenerates every 12s for 1 game. Repurchase after use.',
     accent: '#facc15',
   },
   {
@@ -140,7 +140,7 @@ export const POWER_UPS: PowerUpMeta[] = [
     cost: 65,
     shortTag: 'AUTO LOOT · 1 GAME',
     usageType: 'single_run',
-    description: 'Automatically pulls all nearby coins & stars for 1 full game. Repurchase for next game.',
+    description: 'Pulls nearby coins & stars for 1 full game. Repurchase after use; turn OFF to save.',
     accent: '#f97316',
   },
   {
@@ -149,7 +149,7 @@ export const POWER_UPS: PowerUpMeta[] = [
     cost: 80,
     shortTag: '4.2s FREEZE · 1 GAME',
     usageType: 'single_run',
-    description: 'Extends every Time Freeze to 4.2s for 1 full game (unlimited uses). Repurchase for next game.',
+    description: 'Extends every Time Freeze to 4.2s for 1 full game. Repurchase after use; turn OFF to save.',
     accent: '#38bdf8',
   },
 ];
@@ -467,6 +467,8 @@ export interface HudSnapshot {
   maxCombatHp: number;
   inCombat: boolean;
   hasShield: boolean;
+  shieldEquipped: boolean;
+  shieldRegenLeft: number;
   stars: number;
   totalStars: number;
   stageCoins: number;
@@ -482,7 +484,9 @@ export interface HudSnapshot {
   reverseReady: boolean;
   reverseUnlocked: boolean;
   freezeTimeLeft: number;
+  freezeIsChrono: boolean;
   freezesRemaining: number | null;
+  usedPowerUpsThisRun: PowerUpId[];
   bossHp: number | null;
   bossMaxHp: number | null;
   bossName: string | null;

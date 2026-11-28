@@ -312,7 +312,12 @@ export function resolveContextAction(world: ResolverWorldSnapshot): ContextCandi
         promptText: 'JUMP!',
         targetId: ft.id,
       });
-    } else if ((ft.state === 'warning' || ft.state === 'falling') && ahead >= -10 && ahead <= 60) {
+    } else if (
+      (ft.state === 'warning' || ft.state === 'falling') &&
+      ahead >= -10 &&
+      ahead <= 60 &&
+      (canJump || canFreeze)
+    ) {
       candidates.push({
         id: `avoid_fall:${ft.id}`,
         actionType: canJump ? 'JUMP' : 'FREEZE',

@@ -75,14 +75,34 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                 {hud.combatHp}
                 <span className="hidden sm:inline text-slate-400">/{hud.maxCombatHp}</span>
               </span>
-              {hud.hasShield && (
+              {hud.hasShield ? (
                 <PixelShieldIcon className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
+              ) : (
+                hud.shieldEquipped &&
+                hud.shieldRegenLeft > 0 && (
+                  <span
+                    className="flex items-center gap-0.5 text-[10px] font-mono-ui text-amber-300/80 shrink-0"
+                    aria-label={`Shield recharging in ${Math.ceil(hud.shieldRegenLeft)} seconds`}
+                  >
+                    <PixelShieldIcon className="w-3.5 h-3.5 opacity-45 shrink-0" />
+                    {Math.ceil(hud.shieldRegenLeft)}s
+                  </span>
+                )
               )}
             </div>
+          ) : hud.hasShield ? (
+            <div className="flex items-center shrink-0" aria-label="Royal Shield Active">
+              <PixelShieldIcon className="w-4 h-4 sm:w-5 sm:h-5" />
+            </div>
           ) : (
-            hud.hasShield && (
-              <div className="flex items-center shrink-0" aria-label="Royal Shield Active">
-                <PixelShieldIcon className="w-4 h-4 sm:w-5 sm:h-5" />
+            hud.shieldEquipped &&
+            hud.shieldRegenLeft > 0 && (
+              <div
+                className="flex items-center gap-0.5 text-[10px] font-mono-ui text-amber-300/80 shrink-0"
+                aria-label={`Shield recharging in ${Math.ceil(hud.shieldRegenLeft)} seconds`}
+              >
+                <PixelShieldIcon className="w-3.5 h-3.5 opacity-45" />
+                <span>{Math.ceil(hud.shieldRegenLeft)}s</span>
               </div>
             )
           )}
@@ -217,9 +237,13 @@ export const GameHUD: React.FC<GameHUDProps> = ({
       {/* Freeze Active Countdown Indicator */}
       {hud.freezeTimeLeft > 0 && (
         <div
-          className={`fixed ${subBannerTopClass} left-1/2 -translate-x-1/2 z-20 pointer-events-none bg-[#0c4a6e]/95 border-2 border-sky-300 px-3 py-1 font-pixel text-xs text-sky-100 whitespace-nowrap`}
+          className={`fixed ${subBannerTopClass} left-1/2 -translate-x-1/2 z-20 pointer-events-none px-3 py-1 font-pixel text-xs whitespace-nowrap border-2 ${
+            hud.freezeIsChrono
+              ? 'bg-[#082f49]/95 border-amber-300 text-amber-200'
+              : 'bg-[#0c4a6e]/95 border-sky-300 text-sky-100'
+          }`}
         >
-          TIME FROZEN {hud.freezeTimeLeft.toFixed(1)}s
+          {hud.freezeIsChrono ? 'CHRONO FREEZE' : 'TIME FROZEN'} {hud.freezeTimeLeft.toFixed(1)}s
         </div>
       )}
 

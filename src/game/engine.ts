@@ -50,6 +50,7 @@ const ACTION_COOLDOWN = 0.14;
 const BASE_FREEZE_DURATION = 2.75;
 const EXTENDED_FREEZE_DURATION = 4.2;
 const SLIDE_DURATION = 0.62;
+const SHIELD_REGEN_DURATION = 12.0;
 
 interface Particle {
   x: number;
@@ -264,7 +265,7 @@ export interface EngineCallbacks {
   onStageClear: (result: StageResult) => void;
   onGameOver: (endlessDistance?: number, endlessStars?: number, stageCoins?: number) => void;
   onChickenFound: (chickenId: string, quip: string) => void;
-  onPowerUpConsumed: (id: PowerUpId) => void;
+  onPowerUpsConsumed: (ids: PowerUpId[]) => void;
 }
 
 export class OneButtonEngine {
@@ -341,6 +342,7 @@ export class OneButtonEngine {
   private dodgeVx = 0;
   private regenAccum = 0;
   private regenVisualTimer = 0;
+  private shieldRegenTimer = 0;
   private platforms: RuntimePlatform[] = [];
   private popupSpikes: RuntimePopupSpike[] = [];
   private fallingTraps: RuntimeFallingTrap[] = [];
@@ -359,6 +361,7 @@ export class OneButtonEngine {
   private floatingTexts: FloatingText[] = [];
 
   private freezeTimer = 0;
+  private freezeUsedChrono = false;
   private freezesRemaining: number | null = null;
   private boulderX = -60;
   private mistakes = 0;
@@ -400,7 +403,7 @@ export class OneButtonEngine {
     this.settings = settings;
     this.palette = palette;
     this.character = character;
-    this.enabledPowerUps = enabledPowerUps;
+    this.enabledPowerUps = [...enabledPowerUps];
     this.mode = mode;
     this.challengeId = challengeId;
     this.callbacks = callbacks;
@@ -430,8 +433,10 @@ export class OneButtonEngine {
     const nowHasShield = this.hasPowerUp('shield_charm');
     if (nowHasShield && !prevHadShield && this.challengeId !== 'one_life') {
       this.hero.hasShield = true;
+      this.shieldRegenTimer = 0;
     } else if (!nowHasShield) {
       this.hero.hasShield = false;
+      this.shieldRegenTimer = 0;
     }
     this.pushHud(true);
   }
@@ -440,10 +445,9 @@ export class OneButtonEngine {
     if (this.runUsedPowerUps.size === 0) return;
     const toConsume = Array.from(this.runUsedPowerUps);
     this.runUsedPowerUps.clear();
-    for (const id of toConsume) {
-      this.enabledPowerUps = this.enabledPowerUps.filter((p) => p !== id);
-      this.callbacks.onPowerUpConsumed(id);
-    }
+    const consumedSet = new Set<PowerUpId>(toConsume);
+    this.enabledPowerUps = this.enabledPowerUps.filter((p) => !consumedSet.has(p));
+    this.callbacks.onPowerUpsConsumed(toConsume);
   }
 
   public collectPendingCoins(): number {
@@ -515,7 +519,7 @@ export class OneButtonEngine {
     };
   }
 
-  public resetStage(nextStage?: StageDefinition): void {
+  public resetStage(nextStage?: StageDefinition, freshEnabledPowerUps?: PowerUpId[]): void {
     if (nextStage) {
       this.stage = nextStage;
     }
@@ -527,17 +531,22 @@ export class OneButtonEngine {
     this.bossEngaged = false;
     this.inCombat = false;
     this.flushRunUsedPowerUps();
+    if (freshEnabledPowerUps) {
+      this.enabledPowerUps = [...freshEnabledPowerUps];
+    }
     this.combatStanceTimer = 0;
     this.combatHudTimer = 0;
     this.airTeleportDrop = false;
     this.dodgeVx = 0;
     this.regenAccum = 0;
     this.regenVisualTimer = 0;
+    this.shieldRegenTimer = 0;
     this.elapsed = 0;
     this.hitstopTimer = 0;
     this.shakeTimer = 0;
     this.flashTimer = 0;
     this.freezeTimer = 0;
+    this.freezeUsedChrono = false;
     this.inputBufferTimer = 0;
     this.actionCooldownTimer = 0;
     this.reverseCooldownTimer = 0;
@@ -1184,6 +1193,7 @@ export class OneButtonEngine {
     const usedChronoCrystal = this.hasPowerUp('freeze_plus');
     const baseFreeze = usedChronoCrystal ? EXTENDED_FREEZE_DURATION : BASE_FREEZE_DURATION;
     this.freezeTimer = baseFreeze + (this.character === 'mage_lyra' ? 1.2 : 0);
+    this.freezeUsedChrono = usedChronoCrystal;
     if (usedChronoCrystal) {
       this.runUsedPowerUps.add('freeze_plus');
     }
@@ -1315,10 +1325,6 @@ export class OneButtonEngine {
     this.hero.facing = 1;
     this.hero.anim = 'teleport';
     this.hero.animLockTimer = 0.28;
-    // Recharge Royal Shield for the new environment during this 1-game run!
-    if (this.hasPowerUp('shield_charm') && this.challengeId !== 'one_life') {
-      this.hero.hasShield = true;
-    }
     this.hero.lastSafeX = nextEnv.spawnX;
     this.hero.lastSafeY = nextEnv.spawnY;
     this.combatStanceTimer = 0;
@@ -1710,6 +1716,14 @@ export class OneButtonEngine {
 
     if (!this.finished && !this.failed) {
       this.elapsed += dt;
+      // Passive health power-ups (Titan Heart & Healing Elixir) count as used once played while ON;
+      // if toggled OFF (SAVED: OFF), they remain saved in inventory.
+      if (this.hasPowerUp('vitality_boost')) {
+        this.runUsedPowerUps.add('vitality_boost');
+      }
+      if (this.hasPowerUp('health_regen')) {
+        this.runUsedPowerUps.add('health_regen');
+      }
     }
 
     if (this.bannerTimer > 0) {
@@ -1722,7 +1736,10 @@ export class OneButtonEngine {
     if (this.actionCooldownTimer > 0) this.actionCooldownTimer = Math.max(0, this.actionCooldownTimer - dt);
     if (this.reverseCooldownTimer > 0) this.reverseCooldownTimer = Math.max(0, this.reverseCooldownTimer - dt);
     if (this.inputBufferTimer > 0) this.inputBufferTimer = Math.max(0, this.inputBufferTimer - dt);
-    if (this.freezeTimer > 0) this.freezeTimer = Math.max(0, this.freezeTimer - dt);
+    if (this.freezeTimer > 0) {
+      this.freezeTimer = Math.max(0, this.freezeTimer - dt);
+      if (this.freezeTimer <= 0) this.freezeUsedChrono = false;
+    }
     if (this.hero.invulnTimer > 0) this.hero.invulnTimer = Math.max(0, this.hero.invulnTimer - dt);
     if (this.hero.animLockTimer > 0) this.hero.animLockTimer = Math.max(0, this.hero.animLockTimer - dt);
     if (this.combatStanceTimer > 0) this.combatStanceTimer = Math.max(0, this.combatStanceTimer - dt);
@@ -1791,6 +1808,29 @@ export class OneButtonEngine {
       }
     } else {
       this.regenAccum = 0;
+    }
+
+    // Royal Shield Power-Up: Regenerate shield every 12 seconds after being used in-game!
+    if (
+      this.hasPowerUp('shield_charm') &&
+      this.challengeId !== 'one_life' &&
+      !this.hero.hasShield &&
+      this.shieldRegenTimer > 0
+    ) {
+      this.shieldRegenTimer = Math.max(0, this.shieldRegenTimer - dt);
+      if (this.shieldRegenTimer <= 0) {
+        this.hero.hasShield = true;
+        audioManager.playStar();
+        this.spawnParticles(this.hero.x + this.hero.w / 2, this.hero.y + this.hero.h / 2, '#fde047', 14, 85);
+        this.floatingTexts.push({
+          x: this.hero.x - 14,
+          y: this.hero.y - 18,
+          text: 'SHIELD READY!',
+          color: '#fde047',
+          life: 0.95,
+        });
+        this.pushHud(true);
+      }
     }
 
     this.activeCandidate = this.computeResolver();
@@ -1995,6 +2035,15 @@ export class OneButtonEngine {
           trap.h - 2
         )
       ) {
+        if (this.hero.invulnTimer > 0) {
+          trap.cooldown = 1.0;
+          continue;
+        }
+        if (this.hero.hasShield) {
+          trap.cooldown = 3.2;
+          this.consumeShieldBlock('TRAP BLOCKED!', -120, 1.25);
+          continue;
+        }
         this.triggerPortalTrap(trap);
         return;
       }
@@ -2608,8 +2657,21 @@ export class OneButtonEngine {
       if (p.kind === 'secret_wall' || p.crumbleState === 'vanished') continue;
       if (this.aabbOverlap(this.hero.x, this.hero.y, this.hero.w, this.hero.h, p.x, p.y, p.w, p.h)) {
         if (p.kind === 'low_ceiling') {
-          this.instantTrapDeath('HEAD BONK!');
-          return;
+          if (this.hero.invulnTimer > 0) {
+            if (this.hero.slideTimer <= 0) {
+              this.hero.slideTimer = SLIDE_DURATION;
+              this.hero.h = 10;
+              this.hero.y = p.y + p.h + 1;
+            }
+          } else if (this.hero.hasShield) {
+            this.hero.slideTimer = SLIDE_DURATION;
+            this.hero.h = 10;
+            this.hero.y = p.y + p.h + 1;
+            this.consumeShieldBlock('SHIELD SAVED!', 0, 1.4);
+          } else {
+            this.instantTrapDeath('HEAD BONK!');
+            return;
+          }
         } else if (prevX + this.hero.w <= p.x + 4) {
           this.hero.x = p.x - this.hero.w;
         } else if (prevX >= p.x + p.w - 4) {
@@ -2698,9 +2760,11 @@ export class OneButtonEngine {
         const dx = heroCx - (c.x + 5);
         const dy = heroCy - (c.y + 5);
         const dist = Math.hypot(dx, dy);
-        if (dist < 76 && dist > 1) {
-          c.x += (dx / dist) * 215 * dt;
-          c.y += (dy / dist) * 215 * dt;
+        if (dist < 76) {
+          if (dist > 0.5) {
+            c.x += (dx / dist) * 215 * dt;
+            c.y += (dy / dist) * 215 * dt;
+          }
           if (hasMagnetPowerUp) {
             this.runUsedPowerUps.add('coin_magnet');
           }
@@ -2778,58 +2842,97 @@ export class OneButtonEngine {
   }
 
   private checkHazardsAndExit(dt: number): void {
-    // ── INSTANT-LETHAL ENVIRONMENTAL HAZARDS (Pits, Spikes, Popup Spikes, Crushers, Falling Traps, Boulder) ──
-    // 1. Hole / Pit Fall -> Instant Life Lost!
+    // ── ENVIRONMENTAL TRAPS & HAZARDS (Royal Shield saves hero & regenerates every 12s!) ──
+    // 1. Hole / Pit Fall -> Shield rescues hero back to last safe ledge, otherwise instant life lost!
     if (this.hero.y > LOGICAL_H + 14) {
+      if (this.hero.hasShield) {
+        this.hero.x = this.hero.lastSafeX;
+        this.hero.y = this.hero.lastSafeY - 8;
+        this.hero.grounded = false;
+        this.airTeleportDrop = false;
+        this.consumeShieldBlock('SHIELD RESCUE!', -140, 1.5);
+        return;
+      }
       this.instantTrapDeath('FELL IN PIT!');
       return;
     }
 
-    // 2. Chase Boulder -> Instant Life Lost! (Slows slightly while locked in a quick duel)
+    // 2. Chase Boulder -> Shield knocks boulder back, otherwise instant life lost!
     if (this.stage.chaseBoulder) {
       const duelingNow = Boolean(this.findCombatDuelEnemy());
       const boulderSpeed =
         this.stage.heroSpeed * (this.freezeTimer > 0 ? 0.15 : duelingNow ? 0.12 : 0.91);
       this.boulderX = Math.max(this.boulderX + boulderSpeed * dt, this.hero.x - 135);
       if (this.boulderX + 32 >= this.hero.x) {
-        this.instantTrapDeath('CRUSHED!');
-        return;
+        if (this.hero.invulnTimer > 0) {
+          this.boulderX = Math.min(this.boulderX, this.hero.x - 42);
+        } else if (this.hero.hasShield) {
+          this.boulderX = this.hero.x - 95;
+          this.consumeShieldBlock('SHIELD SAVED!', -155, 1.45);
+          return;
+        } else {
+          this.instantTrapDeath('CRUSHED!');
+          return;
+        }
       }
     }
 
-    // 3. Static Spikes -> Instant Life Lost!
-    for (const sp of this.stage.spikes) {
-      if (this.aabbOverlap(this.hero.x + 2, this.hero.y + 2, this.hero.w - 4, this.hero.h - 2, sp.x + 2, sp.y + 2, sp.w - 4, 6)) {
-        this.instantTrapDeath('SPIKED!');
-        return;
+    // 3. Static Spikes -> Shield bounces hero safely over spikes, otherwise instant life lost!
+    if (this.hero.invulnTimer <= 0) {
+      for (const sp of this.stage.spikes) {
+        if (this.aabbOverlap(this.hero.x + 2, this.hero.y + 2, this.hero.w - 4, this.hero.h - 2, sp.x + 2, sp.y + 2, sp.w - 4, 6)) {
+          if (this.hero.hasShield) {
+            this.consumeShieldBlock('SHIELD SAVED!', -225, 1.45);
+            return;
+          }
+          this.instantTrapDeath('SPIKED!');
+          return;
+        }
       }
     }
 
-    // 4. Surprise Popup Spikes -> Instant Life Lost!
-    for (const ps of this.popupSpikes) {
-      if (ps.state !== 'up') continue;
-      if (this.aabbOverlap(this.hero.x + 2, this.hero.y + 2, this.hero.w - 4, this.hero.h - 2, ps.x + 2, ps.y + 2, ps.w - 4, 6)) {
-        this.instantTrapDeath('AMBUSH SPIKE!');
-        return;
+    // 4. Surprise Popup Spikes -> Shield bounces hero safely over popup spikes!
+    if (this.hero.invulnTimer <= 0) {
+      for (const ps of this.popupSpikes) {
+        if (ps.state !== 'up') continue;
+        if (this.aabbOverlap(this.hero.x + 2, this.hero.y + 2, this.hero.w - 4, this.hero.h - 2, ps.x + 2, ps.y + 2, ps.w - 4, 6)) {
+          if (this.hero.hasShield) {
+            this.consumeShieldBlock('SHIELD SAVED!', -225, 1.45);
+            return;
+          }
+          this.instantTrapDeath('AMBUSH SPIKE!');
+          return;
+        }
       }
     }
 
-    // 5. Falling Ceiling Ambush Traps -> Instant Life Lost!
-    if (this.freezeTimer <= 0) {
+    // 5. Falling Ceiling Ambush Traps -> Shield shatters trap & bounces hero clear!
+    if (this.freezeTimer <= 0 && this.hero.invulnTimer <= 0) {
       for (const ft of this.fallingTraps) {
         if (ft.state !== 'falling' && ft.state !== 'landed') continue;
         if (this.aabbOverlap(this.hero.x + 2, this.hero.y + 2, this.hero.w - 4, this.hero.h - 3, ft.x + 2, ft.y + 2, ft.w - 4, ft.h + 2)) {
+          if (this.hero.hasShield) {
+            ft.armed = false;
+            this.spawnParticles(ft.x + ft.w / 2, ft.y + ft.h / 2, '#cbd5e1', 12, 95);
+            this.consumeShieldBlock('SHIELD SAVED!', -210, 1.45);
+            return;
+          }
           this.instantTrapDeath('TRAP SMASHED!');
           return;
         }
       }
     }
 
-    // 6. Crushers -> Instant Life Lost (safe when frozen)!
-    if (this.freezeTimer <= 0) {
+    // 6. Crushers -> Shield deflects crusher & saves hero (also safe when frozen)!
+    if (this.freezeTimer <= 0 && this.hero.invulnTimer <= 0) {
       for (const cr of this.crushers) {
         if (this.stage.isBossStage && this.getBossHp() > 5) continue;
         if (this.aabbOverlap(this.hero.x + 2, this.hero.y + 2, this.hero.w - 4, this.hero.h - 4, cr.x + 2, cr.y + 2, cr.w - 4, cr.h - 4)) {
+          if (this.hero.hasShield) {
+            if (cr.mode === 'stomp') cr.dir = -1;
+            this.consumeShieldBlock('SHIELD SAVED!', -185, 1.5);
+            return;
+          }
           this.instantTrapDeath('CRUSHED!');
           return;
         }
@@ -2945,28 +3048,40 @@ export class OneButtonEngine {
   }
 
   /**
+   * Consumes the active Royal Shield to block a trap or enemy hit,
+   * marks it for post-game repurchase, and begins the 12-second in-game regeneration timer!
+   */
+  private consumeShieldBlock(label: string, bounceVy = -135, invulnSec = 1.35): void {
+    this.hero.hasShield = false;
+    this.shieldRegenTimer = SHIELD_REGEN_DURATION;
+    this.runUsedPowerUps.add('shield_charm');
+    this.hero.invulnTimer = Math.max(this.hero.invulnTimer, invulnSec);
+    if (bounceVy !== 0) {
+      this.hero.vy = bounceVy;
+      this.hero.grounded = false;
+    }
+    audioManager.playCounter();
+    this.vibrate(22);
+    this.triggerFlash('#facc15', 0.14);
+    this.spawnParticles(this.hero.x + 7, this.hero.y + 9, '#fde047', 16, 95);
+    this.floatingTexts.push({
+      x: this.hero.x - 14,
+      y: this.hero.y - 16,
+      text: label,
+      color: '#fde047',
+      life: 0.95,
+    });
+    this.pushHud(true);
+  }
+
+  /**
    * Combat Health damage used ONLY when fighting Monsters, Military Soldiers, Dragons & Bosses!
    */
   private damageHeroCombat(amount: number, label: string): void {
     if (this.hero.invulnTimer > 0 || this.finished || this.failed) return;
 
     if (this.hero.hasShield) {
-      this.hero.hasShield = false;
-      this.runUsedPowerUps.add('shield_charm');
-      this.hero.invulnTimer = 1.3;
-      this.hero.vy = -125;
-      audioManager.playCounter();
-      this.vibrate(22);
-      this.triggerFlash('#facc15', 0.14);
-      this.spawnParticles(this.hero.x + 7, this.hero.y + 9, '#fde047', 16, 95);
-      this.floatingTexts.push({
-        x: this.hero.x - 12,
-        y: this.hero.y - 16,
-        text: 'SHIELD BLOCK!',
-        color: '#fde047',
-        life: 0.9,
-      });
-      this.pushHud(true);
+      this.consumeShieldBlock('SHIELD BLOCK!', -125, 1.3);
       return;
     }
 
@@ -3119,6 +3234,11 @@ export class OneButtonEngine {
       maxCombatHp: this.hero.maxCombatHp,
       inCombat: this.inCombat,
       hasShield: this.hero.hasShield,
+      shieldEquipped: this.hasPowerUp('shield_charm') && this.challengeId !== 'one_life',
+      shieldRegenLeft:
+        this.hasPowerUp('shield_charm') && this.challengeId !== 'one_life' && !this.hero.hasShield
+          ? this.shieldRegenTimer
+          : 0,
       stars: this.starsCollected,
       totalStars: this.totalStars,
       stageCoins: this.stageCoins,
@@ -3134,7 +3254,9 @@ export class OneButtonEngine {
       reverseReady: this.reverseCooldownTimer <= 0,
       reverseUnlocked: this.hasPowerUp('reverse_ability'),
       freezeTimeLeft: this.freezeTimer,
+      freezeIsChrono: this.freezeTimer > 0 && this.freezeUsedChrono,
       freezesRemaining: this.freezesRemaining,
+      usedPowerUpsThisRun: Array.from(this.runUsedPowerUps),
       bossHp: showBossHud && boss ? Math.max(0, boss.hp) : null,
       bossMaxHp: showBossHud && boss ? boss.maxHp : null,
       bossName: showBossHud && boss ? (boss.bossName ?? 'CHAPTER BOSS') : null,

@@ -51,6 +51,7 @@ export function formatKeyCode(code: string): string {
 // ============================================================================
 interface PowerUpShopModalProps {
   save: SaveData;
+  usedInCurrentRun?: PowerUpId[];
   onBuy: (id: PowerUpId) => void;
   onToggle: (id: PowerUpId) => void;
   onClose: () => void;
@@ -58,6 +59,7 @@ interface PowerUpShopModalProps {
 
 export const PowerUpShopModal: React.FC<PowerUpShopModalProps> = ({
   save,
+  usedInCurrentRun = [],
   onBuy,
   onToggle,
   onClose,
@@ -92,12 +94,13 @@ export const PowerUpShopModal: React.FC<PowerUpShopModalProps> = ({
         {/* Shop List */}
         <div className="p-4 overflow-y-auto pixel-scroll flex flex-col gap-3">
           <p className="text-xs font-mono-ui text-slate-300">
-            Unlimited uses for 1 full game once triggered — if you don&apos;t use a power-up during a run, you keep it!
+            Active power-ups work for 1 full game once used, then require repurchase. Toggle SAVED: OFF to keep them for later!
           </p>
 
           {POWER_UPS.map((item) => {
             const owned = save.ownedPowerUps.includes(item.id);
             const enabled = save.enabledPowerUps.includes(item.id);
+            const usedNow = usedInCurrentRun.includes(item.id);
             const canAfford = save.coins >= item.cost;
 
             return (
@@ -147,17 +150,23 @@ export const PowerUpShopModal: React.FC<PowerUpShopModalProps> = ({
 
                 <div className="flex sm:flex-col items-end justify-end shrink-0">
                   {owned ? (
-                    <button
-                      type="button"
-                      onClick={() => onToggle(item.id)}
-                      className={`px-3.5 py-2 font-pixel text-xs border-2 whitespace-nowrap cursor-pointer ${
-                        enabled
-                          ? 'bg-emerald-600 border-emerald-200 text-white'
-                          : 'bg-[#0e1529] border-slate-500 text-slate-300'
-                      }`}
-                    >
-                      {enabled ? 'READY: ON' : 'SAVED: OFF'}
-                    </button>
+                    usedNow ? (
+                      <span className="px-3 py-2 font-pixel text-[11px] border-2 border-amber-300 bg-amber-950/70 text-amber-200 whitespace-nowrap">
+                        USED THIS GAME
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => onToggle(item.id)}
+                        className={`px-3.5 py-2 font-pixel text-xs border-2 whitespace-nowrap cursor-pointer ${
+                          enabled
+                            ? 'bg-emerald-600 border-emerald-200 text-white'
+                            : 'bg-[#0e1529] border-slate-500 text-slate-300'
+                        }`}
+                      >
+                        {enabled ? 'READY: ON' : 'SAVED: OFF'}
+                      </button>
+                    )
                   ) : (
                     <button
                       type="button"

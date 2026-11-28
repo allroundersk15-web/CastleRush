@@ -20,7 +20,7 @@ import { buildEndlessRemixStage, getStageById, getStageByIndex, STAGES } from '.
 import {
   addCoinsToSave,
   clearSaveData,
-  consumePowerUp,
+  consumePowerUps,
   loadSaveData,
   persistSaveData,
   purchaseCharacter,
@@ -83,7 +83,14 @@ export default function App() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const engineRef = useRef<OneButtonEngine | null>(null);
   const saveRef = useRef<SaveData>(save);
-  saveRef.current = save;
+
+  const applySave = useCallback((updater: (prev: SaveData) => SaveData): SaveData => {
+    const next = updater(saveRef.current);
+    saveRef.current = next;
+    persistSaveData(next);
+    setSave(next);
+    return next;
+  }, []);
 
   const { isFullscreen, notice, clearNotice, toggleFullscreen } = useFullscreen();
 
@@ -114,13 +121,14 @@ export default function App() {
 
   // Sync audio, palette, character, and active power-ups immediately
   useEffect(() => {
-    audioManager.applySettings(save.settings);
+    const latest = saveRef.current;
+    audioManager.applySettings(latest.settings);
     if (engineRef.current) {
       engineRef.current.updateConfig(
-        save.settings,
-        save.selectedPalette,
-        save.selectedCharacter,
-        save.enabledPowerUps
+        latest.settings,
+        latest.selectedPalette,
+        latest.selectedCharacter,
+        latest.enabledPowerUps
       );
     }
   }, [save.settings, save.selectedPalette, save.selectedCharacter, save.enabledPowerUps]);
@@ -135,6 +143,7 @@ export default function App() {
 
   const launchStage = useCallback(
     (stage: StageDefinition, mode: GameMode, challengeId?: ChallengeId) => {
+      engineRef.current?.flushRunUsedPowerUps();
       audioManager.unlock();
       audioManager.playUiClick();
       setActiveStage(stage);
@@ -167,20 +176,26 @@ export default function App() {
         onStageClear: (res) => {
           const secretItem = activeStage.collectibles.find((c) => c.kind === 'secret_button');
           const coinsEarned = res.coinsCollected + res.bonusCoins;
-          const { updated, isNewBestTime, unlockedNextStage } = recordStageClear(saveRef.current, {
-            stageId: res.stageId,
-            stageIndex: res.stageIndex,
-            timeSeconds: res.timeSeconds,
-            stars: res.starsCollected,
-            totalStars: res.totalStars,
-            coinsEarned,
-            secretId: secretItem?.id,
-            secretFound: res.secretCollected,
-            mistakes: res.mistakes,
-            medal: res.medal,
-            challengeId: activeChallenge,
+          let isNewBestTime = false;
+          let unlockedNextStage = false;
+          applySave((prev) => {
+            const cleared = recordStageClear(prev, {
+              stageId: res.stageId,
+              stageIndex: res.stageIndex,
+              timeSeconds: res.timeSeconds,
+              stars: res.starsCollected,
+              totalStars: res.totalStars,
+              coinsEarned,
+              secretId: secretItem?.id,
+              secretFound: res.secretCollected,
+              mistakes: res.mistakes,
+              medal: res.medal,
+              challengeId: activeChallenge,
+            });
+            isNewBestTime = cleared.isNewBestTime;
+            unlockedNextStage = cleared.unlockedNextStage;
+            return cleared.updated;
           });
-          setSave(updated);
           setStageResult({
             ...res,
             isNewBestTime,
@@ -191,29 +206,26 @@ export default function App() {
         onGameOver: (dist, stars, stageCoins) => {
           const earned = stageCoins ?? 0;
           if (activeMode === 'endless' && dist !== undefined) {
-            const { updated, isNewBest } = recordEndlessRun(
-              saveRef.current,
-              dist,
-              stars ?? 0,
-              earned
-            );
-            setSave(updated);
+            let isNewBest = false;
+            applySave((prev) => {
+              const rec = recordEndlessRun(prev, dist, stars ?? 0, earned);
+              isNewBest = rec.isNewBest;
+              return rec.updated;
+            });
             setRunSummary({ distance: dist, stars, coins: earned, isNewBest });
           } else {
             if (earned > 0) {
-              setSave(addCoinsToSave(saveRef.current, earned));
+              applySave((prev) => addCoinsToSave(prev, earned));
             }
             setRunSummary({ coins: earned });
           }
           setModal('gameover');
         },
         onChickenFound: (chickenId) => {
-          setSave((prev) => recordChickenFound(prev, chickenId));
+          applySave((prev) => recordChickenFound(prev, chickenId));
         },
-        onPowerUpConsumed: (powerUpId) => {
-          const next = consumePowerUp(saveRef.current, powerUpId);
-          saveRef.current = next;
-          setSave(next);
+        onPowerUpsConsumed: (powerUpIds) => {
+          applySave((prev) => consumePowerUps(prev, powerUpIds));
         },
       },
       activeChallenge
@@ -230,7 +242,7 @@ export default function App() {
       engine.destroy();
       engineRef.current = null;
     };
-  }, [screen, activeStage, activeMode, activeChallenge]);
+  }, [screen, activeStage, activeMode, activeChallenge, applySave]);
 
   // Pause engine automatically when Pause, Settings, Shop, or Story Intro modal is open during gameplay
   useEffect(() => {
@@ -242,6 +254,22 @@ export default function App() {
       modal === 'story_intro';
     engineRef.current.setPaused(shouldPause);
   }, [modal]);
+
+  const handleRestartStage = useCallback(() => {
+    audioManager.playUiClick();
+    setModal(null);
+    engineRef.current?.flushRunUsedPowerUps();
+    if (activeMode === 'endless') {
+      const unbanked = engineRef.current?.collectPendingCoins() ?? 0;
+      if (unbanked > 0) {
+        applySave((prev) => addCoinsToSave(prev, unbanked));
+      }
+      const freshEndless = buildEndlessRemixStage(Math.floor(Math.random() * 5));
+      setActiveStage(freshEndless);
+    } else {
+      engineRef.current?.resetStage(undefined, saveRef.current.enabledPowerUps);
+    }
+  }, [activeMode, applySave]);
 
   // Global keyboard bindings for PC (Action key, Quick Restart R, Pause Esc, Unlockable Reverse)
   useEffect(() => {
@@ -262,10 +290,9 @@ export default function App() {
         return;
       }
 
-      if (e.code === 'KeyR' && (modal === null || modal === 'gameover' || modal === 'pause')) {
+      if (e.code === 'KeyR' && (modal === null || modal === 'gameover' || modal === 'pause' || modal === 'results')) {
         e.preventDefault();
-        setModal(null);
-        engineRef.current?.resetStage();
+        handleRestartStage();
         return;
       }
 
@@ -294,7 +321,7 @@ export default function App() {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [screen, modal]);
+  }, [screen, modal, handleRestartStage]);
 
   const handlePrimaryPress = useCallback(() => {
     if (modal !== null) return;
@@ -305,17 +332,6 @@ export default function App() {
     if (modal !== null) return;
     engineRef.current?.triggerReverse();
   }, [modal]);
-
-  const handleRestartStage = useCallback(() => {
-    audioManager.playUiClick();
-    setModal(null);
-    if (activeMode === 'endless') {
-      const freshEndless = buildEndlessRemixStage(Math.floor(Math.random() * 5));
-      setActiveStage(freshEndless);
-    } else {
-      engineRef.current?.resetStage();
-    }
-  }, [activeMode]);
 
   const handleNextStage = useCallback(() => {
     const next = STAGES.find((s) => s.index === activeStage.index + 1);
@@ -340,49 +356,75 @@ export default function App() {
     [launchStage]
   );
 
-  const handleBuyPowerUp = useCallback((id: PowerUpId) => {
-    const { updated, success } = purchasePowerUp(saveRef.current, id);
-    if (success) {
+  const handleBuyPowerUp = useCallback(
+    (id: PowerUpId) => {
+      let bought = false;
+      applySave((prev) => {
+        const res = purchasePowerUp(prev, id);
+        bought = res.success;
+        return res.updated;
+      });
+      if (bought) {
+        audioManager.unlock();
+        audioManager.playBuy();
+      }
+    },
+    [applySave]
+  );
+
+  const handleTogglePowerUp = useCallback(
+    (id: PowerUpId) => {
       audioManager.unlock();
-      audioManager.playBuy();
-      setSave(updated);
-    }
-  }, []);
+      audioManager.playUiClick();
+      applySave((prev) => togglePowerUp(prev, id));
+    },
+    [applySave]
+  );
 
-  const handleTogglePowerUp = useCallback((id: PowerUpId) => {
-    audioManager.unlock();
-    audioManager.playUiClick();
-    setSave((prev) => togglePowerUp(prev, id));
-  }, []);
+  const handleUpdateSettings = useCallback(
+    (patch: Partial<SettingsData>) => {
+      applySave((prev) => updateSettings(prev, patch));
+    },
+    [applySave]
+  );
 
-  const handleUpdateSettings = useCallback((patch: Partial<SettingsData>) => {
-    setSave((prev) => updateSettings(prev, patch));
-  }, []);
+  const handleSelectPalette = useCallback(
+    (pal: HeroPaletteId) => {
+      audioManager.playUiClick();
+      applySave((prev) => updatePalette(prev, pal));
+    },
+    [applySave]
+  );
 
-  const handleSelectPalette = useCallback((pal: HeroPaletteId) => {
-    audioManager.playUiClick();
-    setSave((prev) => updatePalette(prev, pal));
-  }, []);
-
-  const handleSelectCharacter = useCallback((charId: HeroCharacterId) => {
-    audioManager.unlock();
-    audioManager.playUiClick();
-    setSave((prev) => updateCharacter(prev, charId));
-  }, []);
-
-  const handleBuyCharacter = useCallback((charId: HeroCharacterId) => {
-    const { updated, success } = purchaseCharacter(saveRef.current, charId);
-    if (success) {
+  const handleSelectCharacter = useCallback(
+    (charId: HeroCharacterId) => {
       audioManager.unlock();
-      audioManager.playBuy();
-      setSave(updated);
-    }
-  }, []);
+      audioManager.playUiClick();
+      applySave((prev) => updateCharacter(prev, charId));
+    },
+    [applySave]
+  );
+
+  const handleBuyCharacter = useCallback(
+    (charId: HeroCharacterId) => {
+      let bought = false;
+      applySave((prev) => {
+        const res = purchaseCharacter(prev, charId);
+        bought = res.success;
+        return res.updated;
+      });
+      if (bought) {
+        audioManager.unlock();
+        audioManager.playBuy();
+      }
+    },
+    [applySave]
+  );
 
   const handleResetSave = useCallback(() => {
     audioManager.playUiClick();
-    setSave(clearSaveData());
-  }, []);
+    applySave(() => clearSaveData());
+  }, [applySave]);
 
   const handleExitToTitle = useCallback(() => {
     audioManager.playUiClick();
@@ -390,12 +432,12 @@ export default function App() {
     engineRef.current?.flushRunUsedPowerUps();
     const unbanked = engineRef.current?.collectPendingCoins() ?? 0;
     if (unbanked > 0) {
-      setSave((prev) => addCoinsToSave(prev, unbanked));
+      applySave((prev) => addCoinsToSave(prev, unbanked));
     }
     setReturnModalAfterOverlay(null);
     setModal(null);
     setScreen('title');
-  }, []);
+  }, [applySave]);
 
   const openShopWithReturn = useCallback((returnTo: ActiveModal) => {
     audioManager.unlock();
@@ -512,6 +554,11 @@ export default function App() {
       {modal === 'shop' && (
         <PowerUpShopModal
           save={save}
+          usedInCurrentRun={
+            screen === 'playing' && returnModalAfterOverlay === 'pause'
+              ? (hud?.usedPowerUpsThisRun ?? [])
+              : []
+          }
           onBuy={handleBuyPowerUp}
           onToggle={handleTogglePowerUp}
           onClose={() => {

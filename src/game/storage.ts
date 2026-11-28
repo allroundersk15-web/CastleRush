@@ -215,11 +215,24 @@ export function togglePowerUp(save: SaveData, id: PowerUpId): SaveData {
 }
 
 export function consumePowerUp(save: SaveData, id: PowerUpId): SaveData {
-  if (!save.ownedPowerUps.includes(id) && !save.enabledPowerUps.includes(id)) return save;
+  return consumePowerUps(save, [id]);
+}
+
+export function consumePowerUps(save: SaveData, ids: PowerUpId[]): SaveData {
+  if (ids.length === 0) return save;
+  const idSet = new Set<PowerUpId>(ids);
+  const ownedPowerUps = save.ownedPowerUps.filter((p) => !idSet.has(p));
+  const enabledPowerUps = save.enabledPowerUps.filter((p) => !idSet.has(p));
+  if (
+    ownedPowerUps.length === save.ownedPowerUps.length &&
+    enabledPowerUps.length === save.enabledPowerUps.length
+  ) {
+    return save;
+  }
   const updated: SaveData = {
     ...save,
-    ownedPowerUps: save.ownedPowerUps.filter((p) => p !== id),
-    enabledPowerUps: save.enabledPowerUps.filter((p) => p !== id),
+    ownedPowerUps,
+    enabledPowerUps,
   };
   persistSaveData(updated);
   return updated;

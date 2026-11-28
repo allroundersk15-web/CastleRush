@@ -414,6 +414,7 @@ export class OneButtonEngine {
     character: HeroCharacterId,
     enabledPowerUps: PowerUpId[]
   ): void {
+    const prevHadShield = this.hasPowerUp('shield_charm');
     this.settings = settings;
     this.palette = palette;
     this.character = character;
@@ -426,24 +427,20 @@ export class OneButtonEngine {
         this.hero.combatHp = Math.max(1, Math.min(newMax, this.hero.combatHp + Math.max(0, delta)));
       }
     }
-    if (this.hasPowerUp('shield_charm') && this.challengeId !== 'one_life') {
+    const nowHasShield = this.hasPowerUp('shield_charm');
+    if (nowHasShield && !prevHadShield && this.challengeId !== 'one_life') {
       this.hero.hasShield = true;
-    } else {
+    } else if (!nowHasShield) {
       this.hero.hasShield = false;
     }
     this.pushHud(true);
   }
 
-  private consumeInstantPowerUp(id: PowerUpId): void {
-    if (!this.enabledPowerUps.includes(id)) return;
-    this.enabledPowerUps = this.enabledPowerUps.filter((p) => p !== id);
-    this.runUsedPowerUps.delete(id);
-    this.callbacks.onPowerUpConsumed(id);
-  }
-
-  public flushRunUsedPowerUps(includeActiveRunBuffs = false): void {
-    if (includeActiveRunBuffs && this.hasPowerUp('vitality_boost')) {
-      this.runUsedPowerUps.add('vitality_boost');
+  public flushRunUsedPowerUps(includeAllEquipped = false): void {
+    if (includeAllEquipped) {
+      for (const id of this.enabledPowerUps) {
+        this.runUsedPowerUps.add(id);
+      }
     }
     if (this.runUsedPowerUps.size === 0) return;
     const toConsume = Array.from(this.runUsedPowerUps);
@@ -987,11 +984,11 @@ export class OneButtonEngine {
     this.floatingTexts.push({
       x: this.hero.x - 10,
       y: this.hero.y - 16,
-      text: this.hero.facing === -1 ? '<< REVERSE (USED)' : 'FORWARD >> (USED)',
+      text: this.hero.facing === -1 ? '<< REVERSE' : 'FORWARD >>',
       color: '#5eead4',
-      life: 0.85,
+      life: 0.75,
     });
-    this.consumeInstantPowerUp('reverse_ability');
+    this.runUsedPowerUps.add('reverse_ability');
     this.pushHud(true);
   }
 
@@ -1193,7 +1190,7 @@ export class OneButtonEngine {
     const baseFreeze = usedChronoCrystal ? EXTENDED_FREEZE_DURATION : BASE_FREEZE_DURATION;
     this.freezeTimer = baseFreeze + (this.character === 'mage_lyra' ? 1.2 : 0);
     if (usedChronoCrystal) {
-      this.consumeInstantPowerUp('freeze_plus');
+      this.runUsedPowerUps.add('freeze_plus');
     }
     if (this.freezesRemaining !== null) {
       this.freezesRemaining = Math.max(0, this.freezesRemaining - 1);
@@ -1323,6 +1320,10 @@ export class OneButtonEngine {
     this.hero.facing = 1;
     this.hero.anim = 'teleport';
     this.hero.animLockTimer = 0.28;
+    // Recharge Royal Shield for the new environment during this 1-game run!
+    if (this.hasPowerUp('shield_charm') && this.challengeId !== 'one_life') {
+      this.hero.hasShield = true;
+    }
     this.hero.lastSafeX = nextEnv.spawnX;
     this.hero.lastSafeY = nextEnv.spawnY;
     this.combatStanceTimer = 0;
@@ -1774,8 +1775,12 @@ export class OneButtonEngine {
       this.projectiles.some((p) => p.active) ||
       this.beams.some((b) => b.active);
 
-    if (this.inCombat && this.hasPowerUp('vitality_boost')) {
-      this.runUsedPowerUps.add('vitality_boost');
+    // Once gameplay starts in this game, mark all equipped power-ups as active for this 1 game
+    // (unlimited uses during this run; consumed when this game ends so you repurchase for the next game!)
+    if (this.elapsed > 0.12 && this.enabledPowerUps.length > 0) {
+      for (const id of this.enabledPowerUps) {
+        this.runUsedPowerUps.add(id);
+      }
     }
 
     // Healing Elixir Power-Up: Steady passive HP regeneration!
@@ -2960,7 +2965,7 @@ export class OneButtonEngine {
 
     if (this.hero.hasShield) {
       this.hero.hasShield = false;
-      this.consumeInstantPowerUp('shield_charm');
+      this.runUsedPowerUps.add('shield_charm');
       this.hero.invulnTimer = 1.3;
       this.hero.vy = -125;
       audioManager.playCounter();

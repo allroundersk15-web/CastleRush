@@ -92,7 +92,7 @@ export const PowerUpShopModal: React.FC<PowerUpShopModalProps> = ({
         {/* Shop List */}
         <div className="p-4 overflow-y-auto pixel-scroll flex flex-col gap-3">
           <p className="text-xs font-mono-ui text-slate-300">
-            Single-use castle abilities — once used in battle or a stage run, repurchase anytime with gold coins.
+            Use any equipped ability unlimited times during 1 full game — repurchase for the next game. Toggle SAVED: OFF to keep it for a harder chapter.
           </p>
 
           {POWER_UPS.map((item) => {

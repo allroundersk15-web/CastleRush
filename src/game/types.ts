@@ -92,7 +92,7 @@ export interface PowerUpMeta {
   name: string;
   cost: number;
   shortTag: string;
-  usageType: 'single_use' | 'single_run';
+  usageType: 'single_run';
   description: string;
   accent: string;
 }
@@ -102,54 +102,54 @@ export const POWER_UPS: PowerUpMeta[] = [
     id: 'vitality_boost',
     name: 'Titan Heart',
     cost: 40,
-    shortTag: '+75 MAX HP · 1 RUN',
+    shortTag: '+75 MAX HP · 1 GAME',
     usageType: 'single_run',
-    description: 'Boosts Hero Combat Health by +75 HP for 1 stage run. Repurchase after use.',
+    description: 'Boosts Hero Combat Health by +75 HP for 1 full game. Repurchase for the next game.',
     accent: '#ef4444',
   },
   {
     id: 'health_regen',
     name: 'Healing Elixir',
     cost: 55,
-    shortTag: 'HP RESTORE · 1 RUN',
+    shortTag: 'HP RESTORE · 1 GAME',
     usageType: 'single_run',
-    description: 'Restores +35 HP per monster kill & regenerates HP for 1 stage run. Repurchase after use.',
+    description: 'Restores +35 HP on every kill & steadily heals HP for 1 full game. Repurchase for next game.',
     accent: '#22c55e',
   },
   {
     id: 'reverse_ability',
     name: 'Reverse Ability',
     cost: 35,
-    shortTag: '1 USE · SHIFT/LEFT',
-    usageType: 'single_use',
-    description: 'Flip running direction once with Shift or Left Arrow. Repurchase after each use.',
+    shortTag: 'SHIFT/LEFT · 1 GAME',
+    usageType: 'single_run',
+    description: 'Flip running direction unlimited times during 1 full game. Repurchase for next game.',
     accent: '#2dd4bf',
   },
   {
     id: 'shield_charm',
     name: 'Royal Shield',
     cost: 50,
-    shortTag: '1 HIT BLOCK',
-    usageType: 'single_use',
-    description: 'Blocks 1 monster, dragon, or boss attack hit, then breaks. Repurchase after use.',
+    shortTag: 'SHIELD · 1 GAME',
+    usageType: 'single_run',
+    description: 'Blocks a monster/boss hit in every environment of 1 full game. Repurchase for next game.',
     accent: '#facc15',
   },
   {
     id: 'coin_magnet',
     name: 'Coin Magnet',
     cost: 65,
-    shortTag: 'AUTO LOOT · 1 RUN',
+    shortTag: 'AUTO LOOT · 1 GAME',
     usageType: 'single_run',
-    description: 'Pulls nearby gold coins and stars straight to your hero for 1 stage run. Repurchase after use.',
+    description: 'Automatically pulls all nearby coins & stars for 1 full game. Repurchase for next game.',
     accent: '#f97316',
   },
   {
     id: 'freeze_plus',
     name: 'Chrono Crystal',
     cost: 80,
-    shortTag: '1 USE · 4.2s FREEZE',
-    usageType: 'single_use',
-    description: 'Supercharges your next Time Freeze from 2.75s to 4.2s. Repurchase after use.',
+    shortTag: '4.2s FREEZE · 1 GAME',
+    usageType: 'single_run',
+    description: 'Extends every Time Freeze to 4.2s for 1 full game (unlimited uses). Repurchase for next game.',
     accent: '#38bdf8',
   },
 ];

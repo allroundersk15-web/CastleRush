@@ -92,6 +92,7 @@ export interface PowerUpMeta {
   name: string;
   cost: number;
   shortTag: string;
+  usageType: 'single_use' | 'single_run';
   description: string;
   accent: string;
 }
@@ -101,48 +102,54 @@ export const POWER_UPS: PowerUpMeta[] = [
     id: 'vitality_boost',
     name: 'Titan Heart',
     cost: 40,
-    shortTag: '+75 MAX HP',
-    description: 'Boosts Hero Combat Health from 150 to 225 HP for soldier, dragon & boss fights.',
+    shortTag: '+75 MAX HP · 1 RUN',
+    usageType: 'single_run',
+    description: 'Boosts Hero Combat Health by +75 HP for 1 stage run. Repurchase after use.',
     accent: '#ef4444',
   },
   {
     id: 'health_regen',
     name: 'Healing Elixir',
     cost: 55,
-    shortTag: 'HP RESTORE',
-    description: 'Restores +35 HP after every soldier or monster kill and steadily regenerates health.',
+    shortTag: 'HP RESTORE · 1 RUN',
+    usageType: 'single_run',
+    description: 'Restores +35 HP per monster kill & regenerates HP for 1 stage run. Repurchase after use.',
     accent: '#22c55e',
   },
   {
     id: 'reverse_ability',
     name: 'Reverse Ability',
     cost: 35,
-    shortTag: 'SHIFT / LEFT',
-    description: 'Flip running direction anytime with Shift or Left Arrow on keyboard.',
+    shortTag: '1 USE · SHIFT/LEFT',
+    usageType: 'single_use',
+    description: 'Flip running direction once with Shift or Left Arrow. Repurchase after each use.',
     accent: '#2dd4bf',
   },
   {
     id: 'shield_charm',
     name: 'Royal Shield',
     cost: 50,
-    shortTag: '+1 SHIELD',
-    description: 'Blocks the first monster or boss attack hit in every chapter.',
+    shortTag: '1 HIT BLOCK',
+    usageType: 'single_use',
+    description: 'Blocks 1 monster, dragon, or boss attack hit, then breaks. Repurchase after use.',
     accent: '#facc15',
   },
   {
     id: 'coin_magnet',
     name: 'Coin Magnet',
     cost: 65,
-    shortTag: 'AUTO LOOT',
-    description: 'Automatically pulls nearby gold coins and stars straight to your hero.',
+    shortTag: 'AUTO LOOT · 1 RUN',
+    usageType: 'single_run',
+    description: 'Pulls nearby gold coins and stars straight to your hero for 1 stage run. Repurchase after use.',
     accent: '#f97316',
   },
   {
     id: 'freeze_plus',
     name: 'Chrono Crystal',
     cost: 80,
-    shortTag: '4.2s FREEZE',
-    description: 'Extends Time Freeze duration from 2.75s to 4.2s against traps & dragons.',
+    shortTag: '1 USE · 4.2s FREEZE',
+    usageType: 'single_use',
+    description: 'Supercharges your next Time Freeze from 2.75s to 4.2s. Repurchase after use.',
     accent: '#38bdf8',
   },
 ];

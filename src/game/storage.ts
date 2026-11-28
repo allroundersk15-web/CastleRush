@@ -214,6 +214,17 @@ export function togglePowerUp(save: SaveData, id: PowerUpId): SaveData {
   return updated;
 }
 
+export function consumePowerUp(save: SaveData, id: PowerUpId): SaveData {
+  if (!save.ownedPowerUps.includes(id) && !save.enabledPowerUps.includes(id)) return save;
+  const updated: SaveData = {
+    ...save,
+    ownedPowerUps: save.ownedPowerUps.filter((p) => p !== id),
+    enabledPowerUps: save.enabledPowerUps.filter((p) => p !== id),
+  };
+  persistSaveData(updated);
+  return updated;
+}
+
 export function recordStageClear(
   save: SaveData,
   params: {

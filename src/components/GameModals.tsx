@@ -92,7 +92,7 @@ export const PowerUpShopModal: React.FC<PowerUpShopModalProps> = ({
         {/* Shop List */}
         <div className="p-4 overflow-y-auto pixel-scroll flex flex-col gap-3">
           <p className="text-xs font-mono-ui text-slate-300">
-            Collect gold coins across stages, defeat monsters, and earn medals to unlock permanent castle abilities.
+            Single-use castle abilities — once used in battle or a stage run, repurchase anytime with gold coins.
           </p>
 
           {POWER_UPS.map((item) => {
@@ -156,7 +156,7 @@ export const PowerUpShopModal: React.FC<PowerUpShopModalProps> = ({
                           : 'bg-[#0e1529] border-slate-500 text-slate-300'
                       }`}
                     >
-                      {enabled ? 'ACTIVE: ON' : 'EQUIP: OFF'}
+                      {enabled ? 'READY: ON' : 'SAVED: OFF'}
                     </button>
                   ) : (
                     <button

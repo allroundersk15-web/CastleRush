@@ -264,6 +264,7 @@ export interface EngineCallbacks {
   onStageClear: (result: StageResult) => void;
   onGameOver: (endlessDistance?: number, endlessStars?: number, stageCoins?: number) => void;
   onChickenFound: (chickenId: string, quip: string) => void;
+  onPowerUpConsumed: (id: PowerUpId) => void;
 }
 
 export class OneButtonEngine {
@@ -279,6 +280,7 @@ export class OneButtonEngine {
   private character: HeroCharacterId = 'knight_leo';
   private zaraCoinParity = 0;
   private enabledPowerUps: PowerUpId[] = [];
+  private runUsedPowerUps = new Set<PowerUpId>();
 
   private rafId: number | null = null;
   private lastTs = 0;
@@ -415,7 +417,7 @@ export class OneButtonEngine {
     this.settings = settings;
     this.palette = palette;
     this.character = character;
-    this.enabledPowerUps = enabledPowerUps;
+    this.enabledPowerUps = [...enabledPowerUps];
     const newMax = this.getConfiguredMaxCombatHp();
     if (newMax !== this.hero.maxCombatHp) {
       const delta = newMax - this.hero.maxCombatHp;
@@ -424,7 +426,32 @@ export class OneButtonEngine {
         this.hero.combatHp = Math.max(1, Math.min(newMax, this.hero.combatHp + Math.max(0, delta)));
       }
     }
+    if (this.hasPowerUp('shield_charm') && this.challengeId !== 'one_life') {
+      this.hero.hasShield = true;
+    } else {
+      this.hero.hasShield = false;
+    }
     this.pushHud(true);
+  }
+
+  private consumeInstantPowerUp(id: PowerUpId): void {
+    if (!this.enabledPowerUps.includes(id)) return;
+    this.enabledPowerUps = this.enabledPowerUps.filter((p) => p !== id);
+    this.runUsedPowerUps.delete(id);
+    this.callbacks.onPowerUpConsumed(id);
+  }
+
+  public flushRunUsedPowerUps(includeActiveRunBuffs = false): void {
+    if (includeActiveRunBuffs && this.hasPowerUp('vitality_boost')) {
+      this.runUsedPowerUps.add('vitality_boost');
+    }
+    if (this.runUsedPowerUps.size === 0) return;
+    const toConsume = Array.from(this.runUsedPowerUps);
+    this.runUsedPowerUps.clear();
+    for (const id of toConsume) {
+      this.enabledPowerUps = this.enabledPowerUps.filter((p) => p !== id);
+      this.callbacks.onPowerUpConsumed(id);
+    }
   }
 
   public collectPendingCoins(): number {
@@ -507,6 +534,7 @@ export class OneButtonEngine {
     this.activeWorld = startEnv.world;
     this.bossEngaged = false;
     this.inCombat = false;
+    this.flushRunUsedPowerUps();
     this.combatStanceTimer = 0;
     this.combatHudTimer = 0;
     this.airTeleportDrop = false;
@@ -959,10 +987,11 @@ export class OneButtonEngine {
     this.floatingTexts.push({
       x: this.hero.x - 10,
       y: this.hero.y - 16,
-      text: this.hero.facing === -1 ? '<< REVERSE' : 'FORWARD >>',
+      text: this.hero.facing === -1 ? '<< REVERSE (USED)' : 'FORWARD >> (USED)',
       color: '#5eead4',
-      life: 0.75,
+      life: 0.85,
     });
+    this.consumeInstantPowerUp('reverse_ability');
     this.pushHud(true);
   }
 
@@ -1160,10 +1189,12 @@ export class OneButtonEngine {
   }
 
   private executeFreeze(): void {
-    const baseFreeze = this.hasPowerUp('freeze_plus')
-      ? EXTENDED_FREEZE_DURATION
-      : BASE_FREEZE_DURATION;
+    const usedChronoCrystal = this.hasPowerUp('freeze_plus');
+    const baseFreeze = usedChronoCrystal ? EXTENDED_FREEZE_DURATION : BASE_FREEZE_DURATION;
     this.freezeTimer = baseFreeze + (this.character === 'mage_lyra' ? 1.2 : 0);
+    if (usedChronoCrystal) {
+      this.consumeInstantPowerUp('freeze_plus');
+    }
     if (this.freezesRemaining !== null) {
       this.freezesRemaining = Math.max(0, this.freezesRemaining - 1);
     }
@@ -1194,7 +1225,11 @@ export class OneButtonEngine {
     this.floatingTexts.push({
       x: this.hero.x,
       y: this.hero.y - 16,
-      text: this.character === 'mage_lyra' ? 'CHRONO FREEZE!' : 'TIME FROZEN!',
+      text: usedChronoCrystal
+        ? 'CHRONO 4.2s!'
+        : this.character === 'mage_lyra'
+          ? 'CHRONO FREEZE!'
+          : 'TIME FROZEN!',
       color: this.character === 'mage_lyra' ? '#e879f9' : '#7dd3fc',
       life: 0.9,
     });
@@ -1522,6 +1557,7 @@ export class OneButtonEngine {
       this.hero.combatHp = Math.min(this.hero.maxCombatHp, this.hero.combatHp + restoreAmt);
       const gained = this.hero.combatHp - before;
       if (gained > 0) {
+        this.runUsedPowerUps.add('health_regen');
         this.spawnParticles(this.hero.x + this.hero.w / 2, this.hero.y + 6, '#4ade80', 12, 70);
         this.floatingTexts.push({
           x: this.hero.x - 10,
@@ -1738,6 +1774,10 @@ export class OneButtonEngine {
       this.projectiles.some((p) => p.active) ||
       this.beams.some((b) => b.active);
 
+    if (this.inCombat && this.hasPowerUp('vitality_boost')) {
+      this.runUsedPowerUps.add('vitality_boost');
+    }
+
     // Healing Elixir Power-Up: Steady passive HP regeneration!
     if (
       this.hasPowerUp('health_regen') &&
@@ -1751,6 +1791,7 @@ export class OneButtonEngine {
         const healInt = Math.floor(this.regenAccum);
         this.regenAccum -= healInt;
         this.hero.combatHp = Math.min(this.hero.maxCombatHp, this.hero.combatHp + healInt);
+        this.runUsedPowerUps.add('health_regen');
         if (this.regenVisualTimer >= 1.35) {
           this.regenVisualTimer = 0;
           this.spawnParticles(this.hero.x + this.hero.w / 2, this.hero.y + 8, '#4ade80', 4, 38);
@@ -2653,7 +2694,8 @@ export class OneButtonEngine {
   }
 
   private checkCollectiblesAndChickens(dt: number): void {
-    const magnetOn = this.hasPowerUp('coin_magnet') || this.character === 'ranger_zara';
+    const hasMagnetPowerUp = this.hasPowerUp('coin_magnet');
+    const magnetOn = hasMagnetPowerUp || this.character === 'ranger_zara';
     const heroCx = this.hero.x + this.hero.w / 2;
     const heroCy = this.hero.y + this.hero.h / 2;
 
@@ -2667,6 +2709,9 @@ export class OneButtonEngine {
         if (dist < 76 && dist > 1) {
           c.x += (dx / dist) * 215 * dt;
           c.y += (dy / dist) * 215 * dt;
+          if (hasMagnetPowerUp) {
+            this.runUsedPowerUps.add('coin_magnet');
+          }
         }
       }
 
@@ -2700,7 +2745,11 @@ export class OneButtonEngine {
             life: 1.2,
           });
         } else if (c.kind === 'heart') {
-          const heal = this.hasPowerUp('health_regen') ? 75 : 50;
+          const boosted = this.hasPowerUp('health_regen');
+          const heal = boosted ? 75 : 50;
+          if (boosted && this.hero.combatHp < this.hero.maxCombatHp) {
+            this.runUsedPowerUps.add('health_regen');
+          }
           this.hero.combatHp = Math.min(this.hero.maxCombatHp, this.hero.combatHp + heal);
           audioManager.playStar();
           this.spawnParticles(c.x + 5, c.y + 5, '#4ade80', 10, 60);
@@ -2844,6 +2893,7 @@ export class OneButtonEngine {
       }
 
       this.finished = true;
+      this.flushRunUsedPowerUps(true);
       this.hero.anim = 'victory';
       this.hero.vx = 0;
       audioManager.playVictory();
@@ -2910,6 +2960,7 @@ export class OneButtonEngine {
 
     if (this.hero.hasShield) {
       this.hero.hasShield = false;
+      this.consumeInstantPowerUp('shield_charm');
       this.hero.invulnTimer = 1.3;
       this.hero.vy = -125;
       audioManager.playCounter();
@@ -2958,6 +3009,7 @@ export class OneButtonEngine {
 
   private triggerGameOver(): void {
     this.failed = true;
+    this.flushRunUsedPowerUps(true);
     this.hero.anim = 'comicFail';
     this.pushHud(true);
     this.callbacks.onGameOver(

@@ -20,6 +20,7 @@ import { buildEndlessRemixStage, getStageById, getStageByIndex, STAGES } from '.
 import {
   addCoinsToSave,
   clearSaveData,
+  consumePowerUp,
   loadSaveData,
   persistSaveData,
   purchaseCharacter,
@@ -93,6 +94,7 @@ export default function App() {
 
   useEffect(() => {
     const flushSave = () => {
+      engineRef.current?.flushRunUsedPowerUps();
       let latest = saveRef.current;
       const unbanked = engineRef.current?.collectPendingCoins() ?? 0;
       if (unbanked > 0) {
@@ -207,6 +209,11 @@ export default function App() {
         },
         onChickenFound: (chickenId) => {
           setSave((prev) => recordChickenFound(prev, chickenId));
+        },
+        onPowerUpConsumed: (powerUpId) => {
+          const next = consumePowerUp(saveRef.current, powerUpId);
+          saveRef.current = next;
+          setSave(next);
         },
       },
       activeChallenge
@@ -374,7 +381,8 @@ export default function App() {
 
   const handleExitToTitle = useCallback(() => {
     audioManager.playUiClick();
-    // Bank any coins collected so far in the stage to localStorage before exiting!
+    // Consume any run-buff power-ups already used in this attempt & bank coins to localStorage!
+    engineRef.current?.flushRunUsedPowerUps();
     const unbanked = engineRef.current?.collectPendingCoins() ?? 0;
     if (unbanked > 0) {
       setSave((prev) => addCoinsToSave(prev, unbanked));

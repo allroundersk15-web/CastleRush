@@ -1,15 +1,19 @@
 import {
   CollectibleDef,
+  CrateDef,
   CrusherDef,
   EnemyDef,
   EnvironmentZoneDef,
   FallingTrapDef,
+  GateDef,
   JumpMarkerDef,
+  LeverDef,
   PlatformDef,
   PopupSpikeDef,
   PortalDef,
   PortalTrapDef,
   RandomTrapZoneDef,
+  SlideZoneDef,
   SpikeDef,
   StageDefinition,
   WorldId,
@@ -1421,17 +1425,102 @@ function findFirstPitX(platforms: PlatformDef[], offset: number): number | undef
   return undefined;
 }
 
+type EnvArchetypeId =
+  | 'battlement_bridges'
+  | 'crusher_cavern'
+  | 'floating_rift_isles'
+  | 'iron_gate_keep'
+  | 'clockwork_skyway'
+  | 'catacomb_tunnels'
+  | 'dragon_staircase'
+  | 'shattered_viaduct';
+
+const ALL_ARCHETYPES: EnvArchetypeId[] = [
+  'battlement_bridges',
+  'crusher_cavern',
+  'floating_rift_isles',
+  'iron_gate_keep',
+  'clockwork_skyway',
+  'catacomb_tunnels',
+  'dragon_staircase',
+  'shattered_viaduct',
+];
+
+// Fast-flowing blueprints without locked gates for Chase Boulder stages!
+const BOULDER_SAFE_ARCHETYPES: EnvArchetypeId[] = [
+  'catacomb_tunnels',
+  'shattered_viaduct',
+  'crusher_cavern',
+  'clockwork_skyway',
+];
+
+const ARCHETYPE_SUBNAMES: Record<EnvArchetypeId, string> = {
+  battlement_bridges: 'Battlement Bridges',
+  crusher_cavern: 'Crusher Cavern',
+  floating_rift_isles: 'Floating Rift Isles',
+  iron_gate_keep: 'Iron Gate Keep',
+  clockwork_skyway: 'Clockwork Skyway',
+  catacomb_tunnels: 'Catacomb Tunnels',
+  dragon_staircase: 'Dragon Staircase',
+  shattered_viaduct: 'Shattered Viaduct',
+};
+
+interface BuiltEnvBlueprint {
+  width: number;
+  subName: string;
+  pitX: number;
+  spikeX: number;
+  platforms: PlatformDef[];
+  spikes: SpikeDef[];
+  popupSpikes: PopupSpikeDef[];
+  fallingTraps: FallingTrapDef[];
+  randomTrapZones: RandomTrapZoneDef[];
+  jumpMarkers: JumpMarkerDef[];
+  slideZones: SlideZoneDef[];
+  crates: CrateDef[];
+  levers: LeverDef[];
+  gates: GateDef[];
+  portals: PortalDef[];
+  portalTraps: PortalTrapDef[];
+  crushers: CrusherDef[];
+  enemies: EnemyDef[];
+  collectibles: CollectibleDef[];
+}
+
+function pickRealmDragon(world: WorldId, seed: number): EnemyDef['kind'] {
+  if (world === 'factory') return 'ice_dragon';
+  if (world === 'sandstorm') return 'fire_dragon';
+  if (world === 'glitchgate') return 'shadow_dragon';
+  if (world === 'tower') return 'storm_dragon';
+  return seed % 2 === 0 ? 'fire_dragon' : 'gargoyle';
+}
+
+function pickRealmGuard(world: WorldId, seed: number): EnemyDef['kind'] {
+  if (world === 'glitchgate') return seed % 2 === 0 ? 'wisp' : 'gargoyle';
+  if (world === 'factory') return seed % 2 === 0 ? 'goblin' : 'soldier';
+  if (world === 'sandstorm') return seed % 2 === 0 ? 'soldier' : 'crab';
+  return seed % 2 === 0 ? 'soldier' : 'goblin';
+}
+
 /**
- * Expands every Chapter into a multi-environment 3-4 Zone journey connected by
- * Gold Zone Transition Portals, populated with Soldiers, Dragons, Random Traps,
- * and mischievous Portal Traps — climaxing with the Chapter's Main Boss Monster
- * in the Final Environment!
+ * Builds one of 8 completely distinct, massively extended (2920px - 3100px) handcrafted
+ * 3-act environment layouts with unique terrain elevation, puzzles, traps, and enemy waves.
  */
-function expandStageToMultiEnv(base: StageDefinition): StageDefinition {
-  const envWorlds = pickEnvironmentSequence(base);
-  const totalEnvs = envWorlds.length;
-  const ENV_W = 1040;
-  const SPACER = 300;
+function buildDistinctEnvironmentBlueprint(params: {
+  archetype: EnvArchetypeId;
+  world: WorldId;
+  startX: number;
+  pfx: string;
+  difficulty: number; // 1..15
+  envOrder: number;
+}): BuiltEnvBlueprint {
+  const { archetype, world, startX, pfx, difficulty, envOrder } = params;
+  const gKind: PlatformDef['kind'] = world === 'factory' ? 'ice' : 'solid';
+  const crushSpd = 122 + Math.min(30, difficulty * 2);
+  const crumbleSec = Math.max(0.27, 0.34 - difficulty * 0.004);
+  const dragonKind = pickRealmDragon(world, difficulty + envOrder);
+  const guardKind = pickRealmGuard(world, difficulty + envOrder);
+  const guardY = guardKind === 'wisp' || guardKind === 'gargoyle' ? 132 : GROUND_Y - 22;
 
   const platforms: PlatformDef[] = [];
   const spikes: SpikeDef[] = [];
@@ -1439,6 +1528,1055 @@ function expandStageToMultiEnv(base: StageDefinition): StageDefinition {
   const fallingTraps: FallingTrapDef[] = [];
   const randomTrapZones: RandomTrapZoneDef[] = [];
   const jumpMarkers: JumpMarkerDef[] = [];
+  const slideZones: SlideZoneDef[] = [];
+  const crates: CrateDef[] = [];
+  const levers: LeverDef[] = [];
+  const gates: GateDef[] = [];
+  const portals: PortalDef[] = [];
+  const portalTraps: PortalTrapDef[] = [];
+  const crushers: CrusherDef[] = [];
+  const enemies: EnemyDef[] = [];
+  const collectibles: CollectibleDef[] = [];
+
+  let width = 2920;
+  let pitX = startX + 444;
+  let spikeX = startX + 168;
+
+  if (archetype === 'battlement_bridges') {
+    // 1. BATTLEMENT BRIDGES (2920px): Crate-switch gate, twin elevated sniper towers, crumble moats, lever gate & dragon keep!
+    width = 2920;
+    pitX = startX + 444;
+    spikeX = startX + 168;
+
+    platforms.push(
+      // Act A: Outer Drawbridge & Archer Tower
+      { id: `${pfx}_p1`, x: startX, y: GROUND_Y, w: 420, h: GROUND_H, kind: gKind },
+      { id: `${pfx}_p2`, x: startX + 474, y: GROUND_Y, w: 320, h: GROUND_H, kind: 'solid' },
+      { id: `${pfx}_p2_br`, x: startX + 576, y: 150, w: 136, h: 16, kind: 'bridge' },
+      { id: `${pfx}_p2_cr`, x: startX + 794, y: GROUND_Y, w: 48, h: 16, kind: 'crumble', crumbleDelay: crumbleSec },
+      { id: `${pfx}_p3`, x: startX + 842, y: GROUND_Y, w: 310, h: GROUND_H, kind: gKind },
+      // Act B: Inner Rampart Bridges & Siege Barracks
+      { id: `${pfx}_p4`, x: startX + 1206, y: GROUND_Y, w: 444, h: GROUND_H, kind: 'solid' },
+      { id: `${pfx}_p4_hi`, x: startX + 1268, y: 152, w: 128, h: 16, kind: 'bridge' },
+      { id: `${pfx}_p5`, x: startX + 1704, y: GROUND_Y, w: 334, h: GROUND_H, kind: gKind },
+      { id: `${pfx}_p5_hi`, x: startX + 1778, y: 148, w: 138, h: 16, kind: 'bridge' },
+      { id: `${pfx}_p5_cr`, x: startX + 2038, y: GROUND_Y, w: 46, h: 16, kind: 'crumble', crumbleDelay: crumbleSec },
+      // Act C: High Siege Overpass, Lever Gate & Dragon Keep
+      { id: `${pfx}_p6`, x: startX + 2084, y: GROUND_Y, w: 416, h: GROUND_H, kind: 'solid' },
+      { id: `${pfx}_p7`, x: startX + 2554, y: GROUND_Y, w: 366, h: GROUND_H, kind: 'solid' }
+    );
+
+    crates.push({
+      id: `${pfx}_cr_box`,
+      x: startX + 260,
+      y: GROUND_Y - 20,
+      pushDistance: 60,
+      switchX: startX + 320,
+      linkedGateId: `${pfx}_g1`,
+    });
+    levers.push({ id: `${pfx}_lv1`, x: startX + 2210, y: GROUND_Y - 18, linkedGateId: `${pfx}_g2` });
+    gates.push(
+      { id: `${pfx}_g1`, x: startX + 368, y: GROUND_Y - 48, h: 48 },
+      { id: `${pfx}_g2`, x: startX + 2305, y: GROUND_Y - 48, h: 48 }
+    );
+
+    jumpMarkers.push(
+      { id: `${pfx}_jm1`, x: startX + 394, y: GROUND_Y - 22, w: 26, h: 22 },
+      { id: `${pfx}_jm2`, x: startX + 542, y: GROUND_Y - 22, w: 26, h: 22, boost: 1.07 },
+      { id: `${pfx}_jm3`, x: startX + 1126, y: GROUND_Y - 22, w: 26, h: 22 },
+      { id: `${pfx}_jm4`, x: startX + 1236, y: GROUND_Y - 22, w: 26, h: 22, boost: 1.06 },
+      { id: `${pfx}_jm5`, x: startX + 1624, y: GROUND_Y - 22, w: 26, h: 22 },
+      { id: `${pfx}_jm6`, x: startX + 1744, y: GROUND_Y - 22, w: 26, h: 22, boost: 1.08 },
+      { id: `${pfx}_jm7`, x: startX + 2474, y: GROUND_Y - 22, w: 26, h: 22 }
+    );
+
+    crushers.push({
+      id: `${pfx}_roll1`,
+      x: startX + 2375,
+      y: GROUND_Y - 26,
+      w: 26,
+      h: 26,
+      mode: 'rolling',
+      minPos: startX + 2345,
+      maxPos: startX + 2445,
+      speed: 80,
+    });
+
+    spikes.push(
+      { id: `${pfx}_sp1`, x: spikeX, y: GROUND_Y - 8, w: 21 },
+      { id: `${pfx}_sp2`, x: startX + 978, y: GROUND_Y - 8, w: 21 },
+      { id: `${pfx}_sp3`, x: startX + 1948, y: GROUND_Y - 8, w: 21 }
+    );
+    popupSpikes.push(
+      { id: `${pfx}_ps1`, x: startX + 1425, y: GROUND_Y - 8, w: 21, triggerRange: 94, randomChance: 1 },
+      { id: `${pfx}_ps2`, x: startX + 2690, y: GROUND_Y - 8, w: 21, triggerRange: 94, randomChance: 1 }
+    );
+    fallingTraps.push(
+      { id: `${pfx}_ft1`, x: startX + 1040, y: 26, w: 22, h: 22, floorY: GROUND_Y, triggerRange: 96, randomChance: 0.9 },
+      { id: `${pfx}_ft2`, x: startX + 1575, y: 26, w: 22, h: 22, floorY: GROUND_Y, triggerRange: 96, randomChance: 0.9 }
+    );
+    randomTrapZones.push(
+      { minX: startX + 95, maxX: startX + 150, floorY: GROUND_Y, count: 1 },
+      { minX: startX + 2110, maxX: startX + 2180, floorY: GROUND_Y, count: 1 }
+    );
+    portalTraps.push(
+      { id: `${pfx}_pt1`, x: startX + 908, y: GROUND_Y - 24, randomChance: 0.85 },
+      { id: `${pfx}_pt2`, x: startX + 2618, y: GROUND_Y - 24, randomChance: 0.85 }
+    );
+
+    enemies.push(
+      { id: `${pfx}_e1`, kind: 'soldier', x: startX + 516, y: GROUND_Y - 22, patrolMinX: startX + 486, patrolMaxX: startX + 558, hp: 2 },
+      { id: `${pfx}_e2`, kind: 'archer', x: startX + 648, y: 150 - 22, hp: 1 },
+      { id: `${pfx}_e3`, kind: guardKind, x: startX + 1095, y: guardY, patrolMinX: startX + 1055, patrolMaxX: startX + 1135, hp: 2 },
+      { id: `${pfx}_e4`, kind: 'soldier', x: startX + 1515, y: GROUND_Y - 22, patrolMinX: startX + 1470, patrolMaxX: startX + 1555, hp: 2 },
+      { id: `${pfx}_e5`, kind: 'archer', x: startX + 1850, y: 148 - 22, hp: 1 },
+      { id: `${pfx}_e6`, kind: guardKind, x: startX + 2735, y: guardY, patrolMinX: startX + 2705, patrolMaxX: startX + 2775, hp: 2 },
+      { id: `${pfx}_e7`, kind: dragonKind, x: startX + 2795, y: 124, patrolMinX: startX + 2740, patrolMaxX: startX + 2840, hp: 2 }
+    );
+
+    collectibles.push(
+      ...coinLine(`${pfx}_ca`, startX + 110, 168, 4),
+      { id: `${pfx}_st1`, kind: 'star', x: startX + 444, y: 130 },
+      ...coinLine(`${pfx}_cb`, startX + 594, 118, 4),
+      { id: `${pfx}_st2`, kind: 'star', x: startX + 1322, y: 118 },
+      ...coinLine(`${pfx}_cc`, startX + 1796, 118, 4),
+      { id: `${pfx}_ht1`, kind: 'heart', x: startX + 1610, y: GROUND_Y - 28 },
+      { id: `${pfx}_st3`, kind: 'star', x: startX + 2526, y: 130 },
+      ...coinLine(`${pfx}_cd`, startX + 2115, 162, 4),
+      { id: `${pfx}_ht2`, kind: 'heart', x: startX + 2832, y: GROUND_Y - 28 }
+    );
+  } else if (archetype === 'crusher_cavern') {
+    // 2. CRUSHER CAVERN (2980px): Triple low-ceiling slide tunnels, rolling saw corridors, twin stomping pistons & crumble chains!
+    width = 2980;
+    pitX = startX + 524;
+    spikeX = startX + 432;
+
+    platforms.push(
+      // Act A: Slide Tunnel #1, Crusher Vault & Crumble Chain
+      { id: `${pfx}_p1`, x: startX, y: GROUND_Y, w: 500, h: GROUND_H, kind: gKind },
+      { id: `${pfx}_lc1`, x: startX + 190, y: GROUND_Y - 40, w: 84, h: 27, kind: 'low_ceiling' },
+      { id: `${pfx}_p2`, x: startX + 554, y: GROUND_Y, w: 390, h: GROUND_H, kind: 'solid' },
+      { id: `${pfx}_cr1_fl`, x: startX + 944, y: GROUND_Y, w: 44, h: 16, kind: 'crumble', crumbleDelay: crumbleSec },
+      { id: `${pfx}_p3_mid`, x: startX + 988, y: GROUND_Y, w: 68, h: GROUND_H, kind: gKind },
+      { id: `${pfx}_cr2_fl`, x: startX + 1056, y: GROUND_Y, w: 44, h: 16, kind: 'crumble', crumbleDelay: crumbleSec },
+      // Act B: Slide Tunnel #2, Twin Pistons & Saw Corridor
+      { id: `${pfx}_p4`, x: startX + 1100, y: GROUND_Y, w: 520, h: GROUND_H, kind: gKind },
+      { id: `${pfx}_lc2`, x: startX + 1185, y: GROUND_Y - 40, w: 82, h: 27, kind: 'low_ceiling' },
+      { id: `${pfx}_p5`, x: startX + 1674, y: GROUND_Y, w: 346, h: GROUND_H, kind: 'solid' },
+      // Act C: Slide Tunnel #3, Final Crusher & Cavern Dragon Lair
+      { id: `${pfx}_p6`, x: startX + 2074, y: GROUND_Y, w: 446, h: GROUND_H, kind: gKind },
+      { id: `${pfx}_lc3`, x: startX + 2158, y: GROUND_Y - 40, w: 82, h: 27, kind: 'low_ceiling' },
+      { id: `${pfx}_cr3_fl`, x: startX + 2520, y: GROUND_Y, w: 46, h: 16, kind: 'crumble', crumbleDelay: crumbleSec },
+      { id: `${pfx}_p7`, x: startX + 2566, y: GROUND_Y, w: 414, h: GROUND_H, kind: 'solid' }
+    );
+
+    slideZones.push(
+      { id: `${pfx}_sz1`, x: startX + 150, y: GROUND_Y - 26, w: 46, h: 26 },
+      { id: `${pfx}_sz2`, x: startX + 1145, y: GROUND_Y - 26, w: 46, h: 26 },
+      { id: `${pfx}_sz3`, x: startX + 2118, y: GROUND_Y - 26, w: 46, h: 26 }
+    );
+    jumpMarkers.push(
+      { id: `${pfx}_jm1`, x: startX + 474, y: GROUND_Y - 22, w: 26, h: 22 },
+      { id: `${pfx}_jm2`, x: startX + 1024, y: GROUND_Y - 22, w: 26, h: 22 },
+      { id: `${pfx}_jm3`, x: startX + 1594, y: GROUND_Y - 22, w: 26, h: 22 },
+      { id: `${pfx}_jm4`, x: startX + 1994, y: GROUND_Y - 22, w: 26, h: 22 }
+    );
+
+    crushers.push(
+      { id: `${pfx}_cr1`, x: startX + 344, y: 86, w: 34, h: 42, mode: 'stomp', minPos: 70, maxPos: GROUND_Y - 42, speed: crushSpd },
+      { id: `${pfx}_cr2`, x: startX + 625, y: GROUND_Y - 26, w: 26, h: 26, mode: 'rolling', minPos: startX + 595, maxPos: startX + 700, speed: 78 },
+      { id: `${pfx}_cr3`, x: startX + 1480, y: 86, w: 34, h: 42, mode: 'stomp', minPos: 70, maxPos: GROUND_Y - 42, speed: crushSpd + 6 },
+      { id: `${pfx}_cr4`, x: startX + 1740, y: GROUND_Y - 26, w: 26, h: 26, mode: 'rolling', minPos: startX + 1705, maxPos: startX + 1810, speed: 84 },
+      { id: `${pfx}_cr5`, x: startX + 1936, y: 86, w: 34, h: 42, mode: 'stomp', minPos: 70, maxPos: GROUND_Y - 42, speed: crushSpd + 10 },
+      { id: `${pfx}_cr6`, x: startX + 2385, y: 86, w: 34, h: 42, mode: 'stomp', minPos: 70, maxPos: GROUND_Y - 42, speed: crushSpd + 10 }
+    );
+
+    spikes.push(
+      { id: `${pfx}_sp1`, x: spikeX, y: GROUND_Y - 8, w: 21 },
+      { id: `${pfx}_sp2`, x: startX + 2705, y: GROUND_Y - 8, w: 21 }
+    );
+    popupSpikes.push(
+      { id: `${pfx}_ps1`, x: startX + 872, y: GROUND_Y - 8, w: 21, triggerRange: 94, randomChance: 1 },
+      { id: `${pfx}_ps2`, x: startX + 2315, y: GROUND_Y - 8, w: 21, triggerRange: 94, randomChance: 1 }
+    );
+    fallingTraps.push(
+      { id: `${pfx}_ft1`, x: startX + 1355, y: 26, w: 22, h: 22, floorY: GROUND_Y, triggerRange: 96, randomChance: 0.9 },
+      { id: `${pfx}_ft2`, x: startX + 2455, y: 26, w: 22, h: 22, floorY: GROUND_Y, triggerRange: 96, randomChance: 0.9 }
+    );
+    randomTrapZones.push(
+      { minX: startX + 95, maxX: startX + 145, floorY: GROUND_Y, count: 1 },
+      { minX: startX + 1840, maxX: startX + 1905, floorY: GROUND_Y, count: 1 }
+    );
+    portalTraps.push(
+      { id: `${pfx}_pt1`, x: startX + 1415, y: GROUND_Y - 24, randomChance: 0.85 },
+      { id: `${pfx}_pt2`, x: startX + 2626, y: GROUND_Y - 24, randomChance: 0.85 }
+    );
+
+    enemies.push(
+      { id: `${pfx}_e1`, kind: 'soldier', x: startX + 780, y: GROUND_Y - 22, patrolMinX: startX + 740, patrolMaxX: startX + 835, hp: 2 },
+      { id: `${pfx}_e2`, kind: 'archer', x: startX + 1305, y: GROUND_Y - 22, hp: 1 },
+      { id: `${pfx}_e3`, kind: guardKind, x: startX + 1875, y: guardY, patrolMinX: startX + 1835, patrolMaxX: startX + 1915, hp: 2 },
+      { id: `${pfx}_e4`, kind: 'soldier', x: startX + 2765, y: GROUND_Y - 22, patrolMinX: startX + 2730, patrolMaxX: startX + 2815, hp: 2 },
+      { id: `${pfx}_e5`, kind: dragonKind, x: startX + 2845, y: 122, patrolMinX: startX + 2795, patrolMaxX: startX + 2890, hp: 2 }
+    );
+
+    collectibles.push(
+      ...coinLine(`${pfx}_ca`, startX + 198, GROUND_Y - 12, 4),
+      { id: `${pfx}_st1`, kind: 'star', x: startX + 524, y: 132 },
+      { id: `${pfx}_st2`, kind: 'star', x: startX + 1018, y: 130 },
+      ...coinLine(`${pfx}_cb`, startX + 1192, GROUND_Y - 12, 4),
+      { id: `${pfx}_ht1`, kind: 'heart', x: startX + 1555, y: GROUND_Y - 28 },
+      { id: `${pfx}_st3`, kind: 'star', x: startX + 2046, y: 132 },
+      ...coinLine(`${pfx}_cc`, startX + 2166, GROUND_Y - 12, 4),
+      { id: `${pfx}_ht2`, kind: 'heart', x: startX + 2888, y: GROUND_Y - 28 }
+    );
+  } else if (archetype === 'floating_rift_isles') {
+    // 3. FLOATING RIFT ISLES (3040px): Double elevated sky archipelagos linked by 3 Magenta & Cyan Rift Portals + decoy portal!
+    width = 3040;
+    pitX = startX + 368;
+    spikeX = startX + 1155;
+
+    platforms.push(
+      // Act A: First Floating Sky Archipelago
+      { id: `${pfx}_p1`, x: startX, y: GROUND_Y, w: 332, h: GROUND_H, kind: gKind },
+      { id: `${pfx}_sky1`, x: startX + 410, y: 138, w: 230, h: 16, kind: 'solid' },
+      { id: `${pfx}_sky2`, x: startX + 696, y: 152, w: 210, h: 16, kind: 'solid' },
+      // Act B: Ground Citadel & Void Warp Crossing
+      { id: `${pfx}_p4`, x: startX + 940, y: GROUND_Y, w: 370, h: GROUND_H, kind: gKind },
+      { id: `${pfx}_p5`, x: startX + 1390, y: GROUND_Y, w: 450, h: GROUND_H, kind: 'solid' },
+      // Act C: Upper Sky Archipelago #2 & Dragon Summit
+      { id: `${pfx}_sky3`, x: startX + 1940, y: 134, w: 260, h: 16, kind: gKind },
+      { id: `${pfx}_sky4`, x: startX + 2258, y: 154, w: 252, h: 16, kind: 'solid' },
+      { id: `${pfx}_p6`, x: startX + 2546, y: GROUND_Y, w: 494, h: GROUND_H, kind: 'solid' }
+    );
+
+    portals.push(
+      {
+        id: `${pfx}_warp1`,
+        x: startX + 286,
+        y: GROUND_Y - 30,
+        destX: startX + 432,
+        destY: 116,
+        color: 'magenta',
+      },
+      {
+        id: `${pfx}_decoy_pt`,
+        x: startX + 1086,
+        y: GROUND_Y - 30,
+        destX: startX + 1086,
+        destY: GROUND_Y - 30,
+        color: 'cyan',
+        decoy: true,
+      },
+      {
+        id: `${pfx}_warp2`,
+        x: startX + 1256,
+        y: GROUND_Y - 30,
+        destX: startX + 1412,
+        destY: GROUND_Y - 20,
+        color: 'cyan',
+      },
+      {
+        id: `${pfx}_warp3`,
+        x: startX + 1790,
+        y: GROUND_Y - 30,
+        destX: startX + 1962,
+        destY: 112,
+        color: 'magenta',
+      }
+    );
+
+    jumpMarkers.push(
+      { id: `${pfx}_jm1`, x: startX + 614, y: 116, w: 26, h: 22 },
+      { id: `${pfx}_jm2`, x: startX + 880, y: 130, w: 26, h: 22 },
+      { id: `${pfx}_jm3`, x: startX + 2174, y: 112, w: 26, h: 22 },
+      { id: `${pfx}_jm4`, x: startX + 2484, y: 132, w: 26, h: 22 }
+    );
+
+    spikes.push(
+      { id: `${pfx}_sp1`, x: spikeX, y: GROUND_Y - 8, w: 21 },
+      { id: `${pfx}_sp2`, x: startX + 2618, y: GROUND_Y - 8, w: 21 }
+    );
+    popupSpikes.push(
+      { id: `${pfx}_ps1`, x: startX + 188, y: GROUND_Y - 8, w: 21, triggerRange: 94, randomChance: 1 },
+      { id: `${pfx}_ps2`, x: startX + 1524, y: GROUND_Y - 8, w: 21, triggerRange: 94, randomChance: 1 }
+    );
+    fallingTraps.push(
+      { id: `${pfx}_ft1`, x: startX + 1595, y: 26, w: 22, h: 22, floorY: GROUND_Y, triggerRange: 96, randomChance: 0.9 },
+      { id: `${pfx}_ft2`, x: startX + 2425, y: 22, w: 22, h: 22, floorY: 154, triggerRange: 96, randomChance: 0.9 }
+    );
+    randomTrapZones.push(
+      { minX: startX + 95, maxX: startX + 165, floorY: GROUND_Y, count: 1 },
+      { minX: startX + 2715, maxX: startX + 2760, floorY: GROUND_Y, count: 1 }
+    );
+    portalTraps.push(
+      { id: `${pfx}_pt1`, x: startX + 1452, y: GROUND_Y - 24, randomChance: 0.85 },
+      { id: `${pfx}_pt2`, x: startX + 2690, y: GROUND_Y - 24, randomChance: 0.85 }
+    );
+
+    enemies.push(
+      { id: `${pfx}_e1`, kind: 'wisp', x: startX + 528, y: 98, patrolMinX: startX + 465, patrolMaxX: startX + 595, hp: 1 },
+      { id: `${pfx}_e2`, kind: 'archer', x: startX + 798, y: 152 - 22, hp: 1 },
+      { id: `${pfx}_e3`, kind: 'soldier', x: startX + 1012, y: GROUND_Y - 22, patrolMinX: startX + 965, patrolMaxX: startX + 1060, hp: 2 },
+      { id: `${pfx}_e4`, kind: guardKind, x: startX + 1660, y: guardY, patrolMinX: startX + 1620, patrolMaxX: startX + 1710, hp: 2 },
+      { id: `${pfx}_e5`, kind: 'wisp', x: startX + 2060, y: 94, patrolMinX: startX + 1995, patrolMaxX: startX + 2140, hp: 1 },
+      { id: `${pfx}_e6`, kind: 'archer', x: startX + 2375, y: 154 - 22, hp: 1 },
+      { id: `${pfx}_e7`, kind: 'soldier', x: startX + 2785, y: GROUND_Y - 22, patrolMinX: startX + 2740, patrolMaxX: startX + 2835, hp: 2 },
+      { id: `${pfx}_e8`, kind: dragonKind, x: startX + 2890, y: 124, patrolMinX: startX + 2840, patrolMaxX: startX + 2940, hp: 2 }
+    );
+
+    collectibles.push(
+      ...coinLine(`${pfx}_ca`, startX + 468, 108, 4),
+      { id: `${pfx}_st1`, kind: 'star', x: startX + 668, y: 96 },
+      ...coinLine(`${pfx}_cb`, startX + 732, 122, 4),
+      { id: `${pfx}_ht1`, kind: 'heart', x: startX + 1730, y: GROUND_Y - 28 },
+      ...coinLine(`${pfx}_cc`, startX + 1995, 104, 4),
+      { id: `${pfx}_st2`, kind: 'star', x: startX + 2110, y: 92 },
+      ...coinLine(`${pfx}_cd`, startX + 2295, 124, 4),
+      { id: `${pfx}_st3`, kind: 'star', x: startX + 2820, y: 132 },
+      { id: `${pfx}_ht2`, kind: 'heart', x: startX + 2946, y: GROUND_Y - 28 }
+    );
+  } else if (archetype === 'iron_gate_keep') {
+    // 4. IRON GATE KEEP (2960px): Three fortified iron gates (Lever, Crate, Final Lever), dual balconies & decoy prank hall!
+    width = 2960;
+    pitX = startX + 534;
+    spikeX = startX + 152;
+
+    platforms.push(
+      // Act A: Gate #1 & Decoy Prank Hall
+      { id: `${pfx}_p1`, x: startX, y: GROUND_Y, w: 510, h: GROUND_H, kind: 'solid' },
+      { id: `${pfx}_p2`, x: startX + 564, y: GROUND_Y, w: 410, h: GROUND_H, kind: gKind },
+      { id: `${pfx}_p2_hi`, x: startX + 644, y: 148, w: 136, h: 16, kind: 'bridge' },
+      { id: `${pfx}_p2_cr`, x: startX + 974, y: GROUND_Y, w: 46, h: 16, kind: 'crumble', crumbleDelay: crumbleSec },
+      // Act B: Crate Gate #2 & Sniper Courtyard
+      { id: `${pfx}_p3`, x: startX + 1020, y: GROUND_Y, w: 580, h: GROUND_H, kind: 'solid' },
+      { id: `${pfx}_p4`, x: startX + 1654, y: GROUND_Y, w: 336, h: GROUND_H, kind: gKind },
+      { id: `${pfx}_p4_hi`, x: startX + 1715, y: 150, w: 135, h: 16, kind: 'bridge' },
+      // Act C: Final Lever Gate #3 & Dragon Watchtower
+      { id: `${pfx}_p5`, x: startX + 2044, y: GROUND_Y, w: 476, h: GROUND_H, kind: 'solid' },
+      { id: `${pfx}_p5_cr`, x: startX + 2520, y: GROUND_Y, w: 46, h: 16, kind: 'crumble', crumbleDelay: crumbleSec },
+      { id: `${pfx}_p6`, x: startX + 2566, y: GROUND_Y, w: 394, h: GROUND_H, kind: 'solid' }
+    );
+
+    levers.push(
+      { id: `${pfx}_lv1`, x: startX + 356, y: GROUND_Y - 18, linkedGateId: `${pfx}_g1` },
+      { id: `${pfx}_lv_dec`, x: startX + 902, y: GROUND_Y - 18, linkedGateId: 'none', decoy: true },
+      { id: `${pfx}_lv_dec2`, x: startX + 2115, y: GROUND_Y - 18, linkedGateId: 'none', decoy: true },
+      { id: `${pfx}_lv3`, x: startX + 2245, y: GROUND_Y - 18, linkedGateId: `${pfx}_g3` }
+    );
+    crates.push(
+      { id: `${pfx}_c_dec`, x: startX + 826, y: GROUND_Y - 20, pushDistance: 0, decoy: true },
+      {
+        id: `${pfx}_c_real`,
+        x: startX + 1110,
+        y: GROUND_Y - 20,
+        pushDistance: 58,
+        switchX: startX + 1168,
+        linkedGateId: `${pfx}_g2`,
+      }
+    );
+    gates.push(
+      { id: `${pfx}_g1`, x: startX + 456, y: GROUND_Y - 48, h: 48 },
+      { id: `${pfx}_g2`, x: startX + 1226, y: GROUND_Y - 48, h: 48 },
+      { id: `${pfx}_g3`, x: startX + 2345, y: GROUND_Y - 48, h: 48 }
+    );
+
+    jumpMarkers.push(
+      { id: `${pfx}_jm1`, x: startX + 484, y: GROUND_Y - 22, w: 26, h: 22 },
+      { id: `${pfx}_jm2`, x: startX + 610, y: GROUND_Y - 22, w: 26, h: 22, boost: 1.08 },
+      { id: `${pfx}_jm3`, x: startX + 1574, y: GROUND_Y - 22, w: 26, h: 22 },
+      { id: `${pfx}_jm4`, x: startX + 1682, y: GROUND_Y - 22, w: 26, h: 22, boost: 1.07 },
+      { id: `${pfx}_jm5`, x: startX + 1964, y: GROUND_Y - 22, w: 26, h: 22 }
+    );
+
+    crushers.push({
+      id: `${pfx}_roll1`,
+      x: startX + 1895,
+      y: GROUND_Y - 26,
+      w: 26,
+      h: 26,
+      mode: 'rolling',
+      minPos: startX + 1865,
+      maxPos: startX + 1950,
+      speed: 80,
+    });
+
+    spikes.push(
+      { id: `${pfx}_sp1`, x: spikeX, y: GROUND_Y - 8, w: 21 },
+      { id: `${pfx}_sp2`, x: startX + 1060, y: GROUND_Y - 8, w: 21 },
+      { id: `${pfx}_sp3`, x: startX + 2755, y: GROUND_Y - 8, w: 21 }
+    );
+    popupSpikes.push(
+      { id: `${pfx}_ps1`, x: startX + 1320, y: GROUND_Y - 8, w: 21, triggerRange: 94, randomChance: 1 },
+      { id: `${pfx}_ps2`, x: startX + 2415, y: GROUND_Y - 8, w: 21, triggerRange: 94, randomChance: 1 }
+    );
+    fallingTraps.push(
+      { id: `${pfx}_ft1`, x: startX + 1396, y: 26, w: 22, h: 22, floorY: GROUND_Y, triggerRange: 96, randomChance: 0.9 },
+      { id: `${pfx}_ft2`, x: startX + 2695, y: 26, w: 22, h: 22, floorY: GROUND_Y, triggerRange: 96, randomChance: 0.9 }
+    );
+    randomTrapZones.push(
+      { minX: startX + 90, maxX: startX + 140, floorY: GROUND_Y, count: 1 },
+      { minX: startX + 2150, maxX: startX + 2215, floorY: GROUND_Y, count: 1 }
+    );
+    portalTraps.push(
+      { id: `${pfx}_pt1`, x: startX + 1460, y: GROUND_Y - 24, randomChance: 0.85 },
+      { id: `${pfx}_pt2`, x: startX + 2626, y: GROUND_Y - 24, randomChance: 0.85 }
+    );
+
+    enemies.push(
+      { id: `${pfx}_e1`, kind: 'soldier', x: startX + 248, y: GROUND_Y - 22, patrolMinX: startX + 205, patrolMaxX: startX + 300, hp: 2 },
+      { id: `${pfx}_e2`, kind: 'archer', x: startX + 716, y: 148 - 22, hp: 1 },
+      { id: `${pfx}_e3`, kind: guardKind, x: startX + 755, y: guardY, patrolMinX: startX + 700, patrolMaxX: startX + 800, hp: 2 },
+      { id: `${pfx}_e4`, kind: 'soldier', x: startX + 1520, y: GROUND_Y - 22, patrolMinX: startX + 1480, patrolMaxX: startX + 1560, hp: 2 },
+      { id: `${pfx}_e5`, kind: 'archer', x: startX + 1785, y: 150 - 22, hp: 1 },
+      { id: `${pfx}_e6`, kind: guardKind, x: startX + 2465, y: guardY, patrolMinX: startX + 2430, patrolMaxX: startX + 2505, hp: 2 },
+      { id: `${pfx}_e7`, kind: dragonKind, x: startX + 2825, y: 124, patrolMinX: startX + 2775, patrolMaxX: startX + 2870, hp: 2 }
+    );
+
+    collectibles.push(
+      ...coinLine(`${pfx}_ca`, startX + 195, 154, 4),
+      { id: `${pfx}_st1`, kind: 'star', x: startX + 534, y: 132 },
+      ...coinLine(`${pfx}_cb`, startX + 660, 116, 4),
+      { id: `${pfx}_st2`, kind: 'star', x: startX + 992, y: 130 },
+      ...coinLine(`${pfx}_cc`, startX + 1255, 158, 4),
+      { id: `${pfx}_ht1`, kind: 'heart', x: startX + 1558, y: GROUND_Y - 28 },
+      ...coinLine(`${pfx}_cd`, startX + 1732, 120, 4),
+      { id: `${pfx}_st3`, kind: 'star', x: startX + 2016, y: 132 },
+      { id: `${pfx}_ht2`, kind: 'heart', x: startX + 2872, y: GROUND_Y - 28 }
+    );
+  } else if (archetype === 'clockwork_skyway') {
+    // 5. CLOCKWORK SKYWAY (3060px): 5 vertical & horizontal moving clockwork lifts across sky chasms, pistons & gear decks!
+    width = 3060;
+    pitX = startX + 340;
+    spikeX = startX + 1236;
+
+    platforms.push(
+      // Act A: Vertical Lift #1 -> Gear Deck -> Horizontal Shuttle #2
+      { id: `${pfx}_p1`, x: startX, y: GROUND_Y, w: 320, h: GROUND_H, kind: gKind },
+      { id: `${pfx}_mv1`, x: startX + 368, y: 174, w: 78, h: 16, kind: 'moving', moveAxis: 'y', moveRange: 18, moveSpeed: 2.1 },
+      { id: `${pfx}_p2`, x: startX + 492, y: 156, w: 280, h: 18, kind: 'solid' },
+      { id: `${pfx}_mv2`, x: startX + 834, y: 174, w: 80, h: 16, kind: 'moving', moveAxis: 'x', moveRange: 20, moveSpeed: 1.8 },
+      // Act B: Piston Deck -> Vertical Lift #3 -> High Clocktower Span
+      { id: `${pfx}_p3`, x: startX + 972, y: GROUND_Y, w: 332, h: GROUND_H, kind: gKind },
+      { id: `${pfx}_mv3`, x: startX + 1350, y: 174, w: 78, h: 16, kind: 'moving', moveAxis: 'y', moveRange: 18, moveSpeed: 2.2 },
+      { id: `${pfx}_p4`, x: startX + 1474, y: 156, w: 496, h: 18, kind: 'solid' },
+      // Act C: Horizontal Shuttle #4 -> Rolling Saw Deck -> Vertical Lift #5 -> Sky Dragon Landing
+      { id: `${pfx}_mv4`, x: startX + 2024, y: 174, w: 80, h: 16, kind: 'moving', moveAxis: 'x', moveRange: 20, moveSpeed: 1.9 },
+      { id: `${pfx}_p5`, x: startX + 2160, y: GROUND_Y, w: 320, h: GROUND_H, kind: gKind },
+      { id: `${pfx}_mv5`, x: startX + 2526, y: 176, w: 78, h: 16, kind: 'moving', moveAxis: 'y', moveRange: 16, moveSpeed: 2.2 },
+      { id: `${pfx}_p6`, x: startX + 2650, y: GROUND_Y, w: 410, h: GROUND_H, kind: 'solid' }
+    );
+
+    jumpMarkers.push(
+      { id: `${pfx}_jm1`, x: startX + 294, y: GROUND_Y - 22, w: 26, h: 22 },
+      { id: `${pfx}_jm2`, x: startX + 418, y: 150, w: 26, h: 22, boost: 1.04 },
+      { id: `${pfx}_jm3`, x: startX + 746, y: 134, w: 26, h: 22 },
+      { id: `${pfx}_jm4`, x: startX + 1278, y: GROUND_Y - 22, w: 26, h: 22 },
+      { id: `${pfx}_jm5`, x: startX + 1400, y: 150, w: 26, h: 22, boost: 1.04 },
+      { id: `${pfx}_jm6`, x: startX + 1944, y: 134, w: 26, h: 22 },
+      { id: `${pfx}_jm7`, x: startX + 2454, y: GROUND_Y - 22, w: 26, h: 22 },
+      { id: `${pfx}_jm8`, x: startX + 2576, y: 152, w: 26, h: 22, boost: 1.04 }
+    );
+
+    crushers.push(
+      { id: `${pfx}_cr1`, x: startX + 1052, y: 86, w: 34, h: 42, mode: 'stomp', minPos: 70, maxPos: GROUND_Y - 42, speed: crushSpd },
+      { id: `${pfx}_cr2`, x: startX + 1660, y: 66, w: 34, h: 40, mode: 'stomp', minPos: 54, maxPos: 156 - 40, speed: crushSpd + 4 },
+      { id: `${pfx}_cr3`, x: startX + 2235, y: GROUND_Y - 26, w: 26, h: 26, mode: 'rolling', minPos: startX + 2205, maxPos: startX + 2305, speed: 82 }
+    );
+
+    spikes.push({ id: `${pfx}_sp1`, x: spikeX, y: GROUND_Y - 8, w: 21 });
+    popupSpikes.push(
+      { id: `${pfx}_ps1`, x: startX + 188, y: GROUND_Y - 8, w: 21, triggerRange: 94, randomChance: 1 },
+      { id: `${pfx}_ps2`, x: startX + 2375, y: GROUND_Y - 8, w: 21, triggerRange: 94, randomChance: 1 }
+    );
+    fallingTraps.push(
+      { id: `${pfx}_ft1`, x: startX + 686, y: 22, w: 22, h: 22, floorY: 156, triggerRange: 96, randomChance: 0.85 },
+      { id: `${pfx}_ft2`, x: startX + 2845, y: 26, w: 22, h: 22, floorY: GROUND_Y, triggerRange: 96, randomChance: 0.9 }
+    );
+    randomTrapZones.push(
+      { minX: startX + 95, maxX: startX + 165, floorY: GROUND_Y, count: 1 },
+      { minX: startX + 1500, maxX: startX + 1545, floorY: 156, count: 1 }
+    );
+    portalTraps.push(
+      { id: `${pfx}_pt1`, x: startX + 1158, y: GROUND_Y - 24, randomChance: 0.85 },
+      { id: `${pfx}_pt2`, x: startX + 2710, y: GROUND_Y - 24, randomChance: 0.85 }
+    );
+
+    enemies.push(
+      { id: `${pfx}_e1`, kind: 'soldier', x: startX + 566, y: 156 - 22, patrolMinX: startX + 520, patrolMaxX: startX + 625, hp: 2 },
+      { id: `${pfx}_e2`, kind: 'gargoyle', x: startX + 868, y: 108, patrolMinX: startX + 810, patrolMaxX: startX + 935, hp: 2 },
+      { id: `${pfx}_e3`, kind: 'archer', x: startX + 1560, y: 156 - 22, hp: 1 },
+      { id: `${pfx}_e4`, kind: 'soldier', x: startX + 1785, y: 156 - 22, patrolMinX: startX + 1735, patrolMaxX: startX + 1850, hp: 2 },
+      { id: `${pfx}_e5`, kind: guardKind, x: startX + 2780, y: guardY, patrolMinX: startX + 2740, patrolMaxX: startX + 2825, hp: 2 },
+      { id: `${pfx}_e6`, kind: dragonKind, x: startX + 2910, y: 124, patrolMinX: startX + 2860, patrolMaxX: startX + 2955, hp: 2 }
+    );
+
+    collectibles.push(
+      ...coinLine(`${pfx}_ca`, startX + 115, 168, 4),
+      { id: `${pfx}_st1`, kind: 'star', x: startX + 402, y: 120 },
+      ...coinLine(`${pfx}_cb`, startX + 610, 126, 4),
+      { id: `${pfx}_st2`, kind: 'star', x: startX + 1384, y: 122 },
+      ...coinLine(`${pfx}_cc`, startX + 1745, 122, 4),
+      { id: `${pfx}_ht1`, kind: 'heart', x: startX + 1890, y: 156 - 28 },
+      { id: `${pfx}_st3`, kind: 'star', x: startX + 2562, y: 122 },
+      ...coinLine(`${pfx}_cd`, startX + 2310, 160, 4),
+      { id: `${pfx}_ht2`, kind: 'heart', x: startX + 2962, y: GROUND_Y - 28 }
+    );
+  } else if (archetype === 'catacomb_tunnels') {
+    // 6. CATACOMB TUNNELS (2980px): 4 high-speed alternating Slide Tunnels, triple crumble spans, rolling saw & stomper crypt!
+    width = 2980;
+    pitX = startX + 1184;
+    spikeX = startX + 322;
+
+    platforms.push(
+      // Act A: Twin Slide Tunnels & Double Crumble Span
+      { id: `${pfx}_p1`, x: startX, y: GROUND_Y, w: 460, h: GROUND_H, kind: 'solid' },
+      { id: `${pfx}_lc1`, x: startX + 165, y: GROUND_Y - 40, w: 84, h: 27, kind: 'low_ceiling' },
+      { id: `${pfx}_cr1`, x: startX + 460, y: GROUND_Y, w: 46, h: 16, kind: 'crumble', crumbleDelay: crumbleSec },
+      { id: `${pfx}_p2`, x: startX + 506, y: GROUND_Y, w: 230, h: GROUND_H, kind: gKind },
+      { id: `${pfx}_cr2`, x: startX + 736, y: GROUND_Y, w: 46, h: 16, kind: 'crumble', crumbleDelay: crumbleSec },
+      { id: `${pfx}_p3`, x: startX + 782, y: GROUND_Y, w: 380, h: GROUND_H, kind: 'solid' },
+      { id: `${pfx}_lc2`, x: startX + 958, y: GROUND_Y - 40, w: 84, h: 27, kind: 'low_ceiling' },
+      // Act B: Rolling Blade Hall, Arch Bridge & Slide Tunnel #3
+      { id: `${pfx}_p4`, x: startX + 1216, y: GROUND_Y, w: 474, h: GROUND_H, kind: gKind },
+      { id: `${pfx}_p4_br`, x: startX + 1425, y: 150, w: 120, h: 16, kind: 'bridge' },
+      { id: `${pfx}_p5`, x: startX + 1744, y: GROUND_Y, w: 346, h: GROUND_H, kind: 'solid' },
+      { id: `${pfx}_lc3`, x: startX + 1826, y: GROUND_Y - 40, w: 84, h: 27, kind: 'low_ceiling' },
+      { id: `${pfx}_cr3`, x: startX + 2090, y: GROUND_Y, w: 46, h: 16, kind: 'crumble', crumbleDelay: crumbleSec },
+      // Act C: Slide Tunnel #4 & Crypt Dragon Vault
+      { id: `${pfx}_p6`, x: startX + 2136, y: GROUND_Y, w: 414, h: GROUND_H, kind: gKind },
+      { id: `${pfx}_lc4`, x: startX + 2375, y: GROUND_Y - 40, w: 82, h: 27, kind: 'low_ceiling' },
+      { id: `${pfx}_p7`, x: startX + 2604, y: GROUND_Y, w: 376, h: GROUND_H, kind: 'solid' }
+    );
+
+    slideZones.push(
+      { id: `${pfx}_sz1`, x: startX + 125, y: GROUND_Y - 26, w: 46, h: 26 },
+      { id: `${pfx}_sz2`, x: startX + 918, y: GROUND_Y - 26, w: 46, h: 26 },
+      { id: `${pfx}_sz3`, x: startX + 1786, y: GROUND_Y - 26, w: 46, h: 26 },
+      { id: `${pfx}_sz4`, x: startX + 2335, y: GROUND_Y - 26, w: 46, h: 26 }
+    );
+    jumpMarkers.push(
+      { id: `${pfx}_jm1`, x: startX + 1136, y: GROUND_Y - 22, w: 26, h: 22 },
+      { id: `${pfx}_jm2`, x: startX + 1392, y: GROUND_Y - 22, w: 26, h: 22, boost: 1.07 },
+      { id: `${pfx}_jm3`, x: startX + 1664, y: GROUND_Y - 22, w: 26, h: 22 },
+      { id: `${pfx}_jm4`, x: startX + 2524, y: GROUND_Y - 22, w: 26, h: 22 }
+    );
+
+    crushers.push(
+      { id: `${pfx}_roll1`, x: startX + 1275, y: GROUND_Y - 26, w: 26, h: 26, mode: 'rolling', minPos: startX + 1250, maxPos: startX + 1352, speed: 82 },
+      { id: `${pfx}_stomp1`, x: startX + 1990, y: 86, w: 34, h: 42, mode: 'stomp', minPos: 70, maxPos: GROUND_Y - 42, speed: crushSpd + 6 }
+    );
+
+    spikes.push({ id: `${pfx}_sp1`, x: spikeX, y: GROUND_Y - 8, w: 21 });
+    popupSpikes.push(
+      { id: `${pfx}_ps1`, x: startX + 402, y: GROUND_Y - 8, w: 21, triggerRange: 94, randomChance: 1 },
+      { id: `${pfx}_ps2`, x: startX + 1096, y: GROUND_Y - 8, w: 21, triggerRange: 94, randomChance: 1 },
+      { id: `${pfx}_ps3`, x: startX + 2676, y: GROUND_Y - 8, w: 21, triggerRange: 94, randomChance: 1 }
+    );
+    fallingTraps.push({
+      id: `${pfx}_ft1`,
+      x: startX + 1396,
+      y: 26,
+      w: 22,
+      h: 22,
+      floorY: GROUND_Y,
+      triggerRange: 96,
+      randomChance: 0.9,
+    });
+    randomTrapZones.push(
+      { minX: startX + 86, maxX: startX + 122, floorY: GROUND_Y, count: 1 },
+      { minX: startX + 1925, maxX: startX + 1975, floorY: GROUND_Y, count: 1 }
+    );
+    portalTraps.push(
+      { id: `${pfx}_pt1`, x: startX + 848, y: GROUND_Y - 24, randomChance: 0.85 },
+      { id: `${pfx}_pt2`, x: startX + 2200, y: GROUND_Y - 24, randomChance: 0.85 }
+    );
+
+    enemies.push(
+      { id: `${pfx}_e1`, kind: guardKind, x: startX + 566, y: guardY, patrolMinX: startX + 528, patrolMaxX: startX + 615, hp: 2 },
+      { id: `${pfx}_e2`, kind: 'archer', x: startX + 680, y: GROUND_Y - 22, hp: 1 },
+      { id: `${pfx}_e3`, kind: 'soldier', x: startX + 1595, y: GROUND_Y - 22, patrolMinX: startX + 1555, patrolMaxX: startX + 1635, hp: 2 },
+      { id: `${pfx}_e4`, kind: guardKind, x: startX + 2275, y: guardY, patrolMinX: startX + 2235, patrolMaxX: startX + 2320, hp: 2 },
+      { id: `${pfx}_e5`, kind: 'archer', x: startX + 2745, y: GROUND_Y - 22, hp: 1 },
+      { id: `${pfx}_e6`, kind: dragonKind, x: startX + 2845, y: 122, patrolMinX: startX + 2795, patrolMaxX: startX + 2890, hp: 2 }
+    );
+
+    collectibles.push(
+      ...coinLine(`${pfx}_ca`, startX + 174, GROUND_Y - 12, 4),
+      { id: `${pfx}_st1`, kind: 'star', x: startX + 478, y: 130 },
+      ...coinLine(`${pfx}_cb`, startX + 966, GROUND_Y - 12, 4),
+      { id: `${pfx}_st2`, kind: 'star', x: startX + 1480, y: 118 },
+      { id: `${pfx}_ht1`, kind: 'heart', x: startX + 1645, y: GROUND_Y - 28 },
+      ...coinLine(`${pfx}_cc`, startX + 1834, GROUND_Y - 12, 4),
+      ...coinLine(`${pfx}_cd`, startX + 2383, GROUND_Y - 12, 4),
+      { id: `${pfx}_st3`, kind: 'star', x: startX + 2576, y: 130 },
+      { id: `${pfx}_ht2`, kind: 'heart', x: startX + 2888, y: GROUND_Y - 28 }
+    );
+  } else if (archetype === 'dragon_staircase') {
+    // 7. DRAGON STAIRCASE (3040px): Double ascending 3-tier castle stone terraces (y=196->160->124), lever gate & dragon altar!
+    width = 3040;
+    pitX = startX + 1268;
+    spikeX = startX + 148;
+
+    platforms.push(
+      // Act A: First Ascending 3-Tier Castle Staircase
+      { id: `${pfx}_p1`, x: startX, y: GROUND_Y, w: 270, h: GROUND_H, kind: 'solid' },
+      { id: `${pfx}_t1`, x: startX + 270, y: 160, w: 240, h: 80, kind: gKind },
+      { id: `${pfx}_t2`, x: startX + 510, y: 124, w: 240, h: 116, kind: 'solid' },
+      // Act B: Mid-Citadel Lever Gate & Guard Courtyard
+      { id: `${pfx}_p4`, x: startX + 816, y: GROUND_Y, w: 430, h: GROUND_H, kind: gKind },
+      { id: `${pfx}_p5`, x: startX + 1300, y: GROUND_Y, w: 570, h: GROUND_H, kind: 'solid' },
+      { id: `${pfx}_p5_hi`, x: startX + 1352, y: 156, w: 124, h: 16, kind: 'bridge' },
+      // Act C: Second Grand Ascending Staircase & Dragon Altar
+      { id: `${pfx}_t3`, x: startX + 1870, y: 160, w: 260, h: 80, kind: gKind },
+      { id: `${pfx}_t4`, x: startX + 2130, y: 124, w: 260, h: 116, kind: 'solid' },
+      { id: `${pfx}_p6`, x: startX + 2456, y: GROUND_Y, w: 584, h: GROUND_H, kind: 'solid' }
+    );
+
+    levers.push({ id: `${pfx}_lv1`, x: startX + 954, y: GROUND_Y - 18, linkedGateId: `${pfx}_g1` });
+    gates.push({ id: `${pfx}_g1`, x: startX + 1054, y: GROUND_Y - 48, h: 48 });
+
+    jumpMarkers.push(
+      { id: `${pfx}_jm1`, x: startX + 236, y: GROUND_Y - 22, w: 26, h: 22, boost: 1.07 },
+      { id: `${pfx}_jm2`, x: startX + 476, y: 138, w: 26, h: 22, boost: 1.07 },
+      { id: `${pfx}_jm3`, x: startX + 722, y: 102, w: 26, h: 22 },
+      { id: `${pfx}_jm4`, x: startX + 1220, y: GROUND_Y - 22, w: 26, h: 22 },
+      { id: `${pfx}_jm5`, x: startX + 1318, y: GROUND_Y - 22, w: 26, h: 22, boost: 1.07 },
+      { id: `${pfx}_jm6`, x: startX + 1836, y: GROUND_Y - 22, w: 26, h: 22, boost: 1.07 },
+      { id: `${pfx}_jm7`, x: startX + 2096, y: 138, w: 26, h: 22, boost: 1.07 },
+      { id: `${pfx}_jm8`, x: startX + 2362, y: 102, w: 26, h: 22 }
+    );
+
+    crushers.push(
+      { id: `${pfx}_roll1`, x: startX + 1110, y: GROUND_Y - 26, w: 26, h: 26, mode: 'rolling', minPos: startX + 1090, maxPos: startX + 1185, speed: 80 },
+      { id: `${pfx}_stomp1`, x: startX + 2705, y: 86, w: 34, h: 42, mode: 'stomp', minPos: 70, maxPos: GROUND_Y - 42, speed: crushSpd + 6 }
+    );
+
+    spikes.push(
+      { id: `${pfx}_sp1`, x: spikeX, y: GROUND_Y - 8, w: 21 },
+      { id: `${pfx}_sp2`, x: startX + 422, y: 160 - 8, w: 21 },
+      { id: `${pfx}_sp3`, x: startX + 2032, y: 160 - 8, w: 21 }
+    );
+    popupSpikes.push(
+      { id: `${pfx}_ps1`, x: startX + 1502, y: GROUND_Y - 8, w: 21, triggerRange: 94, randomChance: 1 },
+      { id: `${pfx}_ps2`, x: startX + 2615, y: GROUND_Y - 8, w: 21, triggerRange: 94, randomChance: 1 }
+    );
+    fallingTraps.push({
+      id: `${pfx}_ft1`,
+      x: startX + 1560,
+      y: 26,
+      w: 22,
+      h: 22,
+      floorY: GROUND_Y,
+      triggerRange: 96,
+      randomChance: 0.9,
+    });
+    randomTrapZones.push(
+      { minX: startX + 90, maxX: startX + 135, floorY: GROUND_Y, count: 1 },
+      { minX: startX + 1680, maxX: startX + 1785, floorY: GROUND_Y, count: 1 }
+    );
+    portalTraps.push(
+      { id: `${pfx}_pt1`, x: startX + 876, y: GROUND_Y - 24, randomChance: 0.85 },
+      { id: `${pfx}_pt2`, x: startX + 2525, y: GROUND_Y - 24, randomChance: 0.85 }
+    );
+
+    enemies.push(
+      { id: `${pfx}_e1`, kind: 'soldier', x: startX + 344, y: 160 - 22, patrolMinX: startX + 305, patrolMaxX: startX + 390, hp: 2 },
+      { id: `${pfx}_e2`, kind: 'archer', x: startX + 634, y: 124 - 22, hp: 1 },
+      { id: `${pfx}_e3`, kind: 'gargoyle', x: startX + 780, y: 92, patrolMinX: startX + 740, patrolMaxX: startX + 835, hp: 2 },
+      { id: `${pfx}_e4`, kind: guardKind, x: startX + 1645, y: guardY, patrolMinX: startX + 1600, patrolMaxX: startX + 1690, hp: 2 },
+      { id: `${pfx}_e5`, kind: 'soldier', x: startX + 1945, y: 160 - 22, patrolMinX: startX + 1900, patrolMaxX: startX + 2000, hp: 2 },
+      { id: `${pfx}_e6`, kind: 'archer', x: startX + 2245, y: 124 - 22, hp: 1 },
+      { id: `${pfx}_e7`, kind: 'gargoyle', x: startX + 2420, y: 92, patrolMinX: startX + 2380, patrolMaxX: startX + 2470, hp: 2 },
+      { id: `${pfx}_e8`, kind: 'soldier', x: startX + 2785, y: GROUND_Y - 22, patrolMinX: startX + 2750, patrolMaxX: startX + 2835, hp: 2 },
+      { id: `${pfx}_e9`, kind: dragonKind, x: startX + 2890, y: 124, patrolMinX: startX + 2840, patrolMaxX: startX + 2940, hp: 2 }
+    );
+
+    collectibles.push(
+      ...coinLine(`${pfx}_ca`, startX + 540, 92, 4),
+      { id: `${pfx}_st1`, kind: 'star', x: startX + 686, y: 84 },
+      ...coinLine(`${pfx}_cb`, startX + 1368, 124, 4),
+      { id: `${pfx}_st2`, kind: 'star', x: startX + 1272, y: 132 },
+      { id: `${pfx}_ht1`, kind: 'heart', x: startX + 1730, y: GROUND_Y - 28 },
+      ...coinLine(`${pfx}_cc`, startX + 2165, 92, 4),
+      { id: `${pfx}_st3`, kind: 'star', x: startX + 2315, y: 84 },
+      ...coinLine(`${pfx}_cd`, startX + 2555, 162, 4),
+      { id: `${pfx}_ht2`, kind: 'heart', x: startX + 2948, y: GROUND_Y - 28 }
+    );
+  } else {
+    // 8. SHATTERED VIADUCT (3100px): Twin warp-linked high viaduct arches, slide underpass, rolling saw deck & dragon garrison!
+    width = 3100;
+    pitX = startX + 332;
+    spikeX = startX + 1620;
+
+    platforms.push(
+      // Act A: Viaduct Chasm #1, Stomper & High Arch #1 via Magenta Warp
+      { id: `${pfx}_p1`, x: startX, y: GROUND_Y, w: 310, h: GROUND_H, kind: 'solid' },
+      { id: `${pfx}_p2`, x: startX + 364, y: GROUND_Y, w: 360, h: GROUND_H, kind: gKind },
+      { id: `${pfx}_arch1`, x: startX + 816, y: 156, w: 244, h: 18, kind: 'solid' },
+      // Act B: Slide Underpass, Rolling Saw Viaduct & Cyan Warp Launch
+      { id: `${pfx}_p4`, x: startX + 1096, y: GROUND_Y, w: 290, h: GROUND_H, kind: gKind },
+      { id: `${pfx}_lc1`, x: startX + 1168, y: GROUND_Y - 40, w: 82, h: 27, kind: 'low_ceiling' },
+      { id: `${pfx}_p5`, x: startX + 1440, y: GROUND_Y, w: 430, h: GROUND_H, kind: 'solid' },
+      { id: `${pfx}_p6`, x: startX + 1924, y: GROUND_Y, w: 266, h: GROUND_H, kind: gKind },
+      // Act C: High Sky Bridge #2 via Cyan Warp & Dragon Garrison
+      { id: `${pfx}_arch2`, x: startX + 2286, y: 142, w: 280, h: 18, kind: 'solid' },
+      { id: `${pfx}_p7`, x: startX + 2606, y: GROUND_Y, w: 494, h: GROUND_H, kind: 'solid' }
+    );
+
+    portals.push(
+      {
+        id: `${pfx}_warp1`,
+        x: startX + 670,
+        y: GROUND_Y - 30,
+        destX: startX + 836,
+        destY: 134,
+        color: 'magenta',
+      },
+      {
+        id: `${pfx}_warp2`,
+        x: startX + 2134,
+        y: GROUND_Y - 30,
+        destX: startX + 2306,
+        destY: 120,
+        color: 'cyan',
+      }
+    );
+    slideZones.push({ id: `${pfx}_sz1`, x: startX + 1128, y: GROUND_Y - 26, w: 46, h: 26 });
+    jumpMarkers.push(
+      { id: `${pfx}_jm1`, x: startX + 284, y: GROUND_Y - 22, w: 26, h: 22 },
+      { id: `${pfx}_jm2`, x: startX + 1034, y: 134, w: 26, h: 22 },
+      { id: `${pfx}_jm3`, x: startX + 1360, y: GROUND_Y - 22, w: 26, h: 22 },
+      { id: `${pfx}_jm4`, x: startX + 1844, y: GROUND_Y - 22, w: 26, h: 22 },
+      { id: `${pfx}_jm5`, x: startX + 2540, y: 120, w: 26, h: 22 }
+    );
+
+    crushers.push(
+      { id: `${pfx}_cr1`, x: startX + 540, y: 86, w: 34, h: 42, mode: 'stomp', minPos: 70, maxPos: GROUND_Y - 42, speed: crushSpd + 4 },
+      { id: `${pfx}_cr2`, x: startX + 1715, y: GROUND_Y - 26, w: 26, h: 26, mode: 'rolling', minPos: startX + 1685, maxPos: startX + 1785, speed: 82 }
+    );
+
+    spikes.push(
+      { id: `${pfx}_sp1`, x: spikeX, y: GROUND_Y - 8, w: 21 },
+      { id: `${pfx}_sp2`, x: startX + 2745, y: GROUND_Y - 8, w: 21 }
+    );
+    popupSpikes.push(
+      { id: `${pfx}_ps1`, x: startX + 186, y: GROUND_Y - 8, w: 21, triggerRange: 94, randomChance: 1 },
+      { id: `${pfx}_ps2`, x: startX + 2005, y: GROUND_Y - 8, w: 21, triggerRange: 94, randomChance: 1 }
+    );
+    fallingTraps.push({
+      id: `${pfx}_ft1`,
+      x: startX + 1555,
+      y: 26,
+      w: 22,
+      h: 22,
+      floorY: GROUND_Y,
+      triggerRange: 96,
+      randomChance: 0.9,
+    });
+    randomTrapZones.push(
+      { minX: startX + 94, maxX: startX + 162, floorY: GROUND_Y, count: 1 },
+      { minX: startX + 2865, maxX: startX + 2915, floorY: GROUND_Y, count: 1 }
+    );
+    portalTraps.push(
+      { id: `${pfx}_pt1`, x: startX + 1308, y: GROUND_Y - 24, randomChance: 0.85 },
+      { id: `${pfx}_pt2`, x: startX + 2668, y: GROUND_Y - 24, randomChance: 0.85 }
+    );
+
+    enemies.push(
+      { id: `${pfx}_e1`, kind: 'soldier', x: startX + 432, y: GROUND_Y - 22, patrolMinX: startX + 392, patrolMaxX: startX + 485, hp: 2 },
+      { id: `${pfx}_e2`, kind: 'archer', x: startX + 926, y: 156 - 22, hp: 1 },
+      { id: `${pfx}_e3`, kind: guardKind, x: startX + 1495, y: guardY, patrolMinX: startX + 1460, patrolMaxX: startX + 1540, hp: 2 },
+      { id: `${pfx}_e4`, kind: 'wisp', x: startX + 2415, y: 104, patrolMinX: startX + 2345, patrolMaxX: startX + 2495, hp: 1 },
+      { id: `${pfx}_e5`, kind: 'soldier', x: startX + 2820, y: GROUND_Y - 22, patrolMinX: startX + 2780, patrolMaxX: startX + 2865, hp: 2 },
+      { id: `${pfx}_e6`, kind: dragonKind, x: startX + 2945, y: 124, patrolMinX: startX + 2895, patrolMaxX: startX + 2995, hp: 2 }
+    );
+
+    collectibles.push(
+      ...coinLine(`${pfx}_ca`, startX + 108, 168, 4),
+      { id: `${pfx}_st1`, kind: 'star', x: startX + 334, y: 132 },
+      ...coinLine(`${pfx}_cb`, startX + 858, 124, 4),
+      { id: `${pfx}_st2`, kind: 'star', x: startX + 986, y: 114 },
+      ...coinLine(`${pfx}_cc`, startX + 1176, GROUND_Y - 12, 4),
+      { id: `${pfx}_ht1`, kind: 'heart', x: startX + 1825, y: GROUND_Y - 28 },
+      ...coinLine(`${pfx}_cd`, startX + 2330, 112, 4),
+      { id: `${pfx}_st3`, kind: 'star', x: startX + 2485, y: 102 },
+      { id: `${pfx}_ht2`, kind: 'heart', x: startX + 3005, y: GROUND_Y - 28 }
+    );
+  }
+
+  return {
+    width,
+    subName: ARCHETYPE_SUBNAMES[archetype],
+    pitX,
+    spikeX,
+    platforms,
+    spikes,
+    popupSpikes,
+    fallingTraps,
+    randomTrapZones,
+    jumpMarkers,
+    slideZones,
+    crates,
+    levers,
+    gates,
+    portals,
+    portalTraps,
+    crushers,
+    enemies,
+    collectibles,
+  };
+}
+
+/**
+ * Builds a seamless 1260px Pre-Boss Royal Gauntlet prepended directly onto the
+ * Final Boss Realm of every Chapter, extending the Final Boss Realm to 3000px-3640px!
+ * Always ends with flush solid ground up to `startX + 1260` so it connects seamlessly
+ * into the handcrafted Chapter Boss Stage.
+ */
+function buildPreBossApproach(params: {
+  variant: number;
+  world: WorldId;
+  startX: number;
+  pfx: string;
+  difficulty: number;
+  boulderSafe: boolean;
+}): BuiltEnvBlueprint {
+  const { variant, world, startX, pfx, difficulty, boulderSafe } = params;
+  const gKind: PlatformDef['kind'] = world === 'factory' ? 'ice' : 'solid';
+  const crushSpd = 124 + Math.min(28, difficulty * 2);
+  const crumbleSec = Math.max(0.27, 0.34 - difficulty * 0.004);
+  const dragonKind = pickRealmDragon(world, difficulty + 7);
+  const guardKind = pickRealmGuard(world, difficulty + 3);
+  const guardY = guardKind === 'wisp' || guardKind === 'gargoyle' ? 132 : GROUND_Y - 22;
+  const v = boulderSafe ? (variant % 2 === 0 ? 1 : 2) : variant % 4;
+  const width = 1260;
+
+  const platforms: PlatformDef[] = [];
+  const spikes: SpikeDef[] = [];
+  const popupSpikes: PopupSpikeDef[] = [];
+  const fallingTraps: FallingTrapDef[] = [];
+  const randomTrapZones: RandomTrapZoneDef[] = [];
+  const jumpMarkers: JumpMarkerDef[] = [];
+  const slideZones: SlideZoneDef[] = [];
+  const crates: CrateDef[] = [];
+  const levers: LeverDef[] = [];
+  const gates: GateDef[] = [];
+  const portals: PortalDef[] = [];
+  const portalTraps: PortalTrapDef[] = [];
+  const crushers: CrusherDef[] = [];
+  const enemies: EnemyDef[] = [];
+  const collectibles: CollectibleDef[] = [];
+
+  let pitX = startX + 380;
+  let spikeX = startX + 185;
+
+  if (v === 0) {
+    // Siege Bridge Pre-Boss Approach (1260px)
+    pitX = startX + 368;
+    spikeX = startX + 182;
+    platforms.push(
+      { id: `${pfx}_p1`, x: startX, y: GROUND_Y, w: 342, h: GROUND_H, kind: gKind },
+      { id: `${pfx}_p2`, x: startX + 396, y: GROUND_Y, w: 380, h: GROUND_H, kind: 'solid' },
+      { id: `${pfx}_p2_hi`, x: startX + 496, y: 150, w: 136, h: 16, kind: 'bridge' },
+      { id: `${pfx}_p2_cr`, x: startX + 776, y: GROUND_Y, w: 46, h: 16, kind: 'crumble', crumbleDelay: crumbleSec },
+      { id: `${pfx}_p3`, x: startX + 822, y: GROUND_Y, w: 438, h: GROUND_H, kind: gKind }
+    );
+    jumpMarkers.push(
+      { id: `${pfx}_jm1`, x: startX + 316, y: GROUND_Y - 22, w: 26, h: 22 },
+      { id: `${pfx}_jm2`, x: startX + 462, y: GROUND_Y - 22, w: 26, h: 22, boost: 1.07 }
+    );
+    crushers.push({
+      id: `${pfx}_cr1`,
+      x: startX + 945,
+      y: 86,
+      w: 34,
+      h: 42,
+      mode: 'stomp',
+      minPos: 70,
+      maxPos: GROUND_Y - 42,
+      speed: crushSpd,
+    });
+    spikes.push({ id: `${pfx}_sp1`, x: spikeX, y: GROUND_Y - 8, w: 21 });
+    popupSpikes.push({ id: `${pfx}_ps1`, x: startX + 1095, y: GROUND_Y - 8, w: 21, triggerRange: 94, randomChance: 1 });
+    fallingTraps.push({ id: `${pfx}_ft1`, x: startX + 686, y: 26, w: 22, h: 22, floorY: GROUND_Y, triggerRange: 96, randomChance: 0.9 });
+    randomTrapZones.push({ minX: startX + 96, maxX: startX + 160, floorY: GROUND_Y, count: 1 });
+    portalTraps.push({ id: `${pfx}_pt1`, x: startX + 876, y: GROUND_Y - 24, randomChance: 0.82 });
+    enemies.push(
+      { id: `${pfx}_e1`, kind: 'soldier', x: startX + 436, y: GROUND_Y - 22, patrolMinX: startX + 408, patrolMaxX: startX + 475, hp: 2 },
+      { id: `${pfx}_e2`, kind: 'archer', x: startX + 566, y: 150 - 22, hp: 1 },
+      { id: `${pfx}_e3`, kind: dragonKind, x: startX + 1165, y: 124, patrolMinX: startX + 1110, patrolMaxX: startX + 1215, hp: 2 }
+    );
+    collectibles.push(
+      ...coinLine(`${pfx}_ca`, startX + 514, 118, 4),
+      { id: `${pfx}_st1`, kind: 'star', x: startX + 368, y: 130 },
+      { id: `${pfx}_ht1`, kind: 'heart', x: startX + 1222, y: GROUND_Y - 28 }
+    );
+  } else if (v === 1) {
+    // Slide Crypt Pre-Boss Approach (1260px, Boulder-Safe!)
+    pitX = startX + 848;
+    spikeX = startX + 345;
+    platforms.push(
+      { id: `${pfx}_p1`, x: startX, y: GROUND_Y, w: 460, h: GROUND_H, kind: gKind },
+      { id: `${pfx}_lc1`, x: startX + 175, y: GROUND_Y - 40, w: 84, h: 27, kind: 'low_ceiling' },
+      { id: `${pfx}_cr1`, x: startX + 460, y: GROUND_Y, w: 46, h: 16, kind: 'crumble', crumbleDelay: crumbleSec },
+      { id: `${pfx}_p2`, x: startX + 506, y: GROUND_Y, w: 316, h: GROUND_H, kind: 'solid' },
+      { id: `${pfx}_p3`, x: startX + 876, y: GROUND_Y, w: 384, h: GROUND_H, kind: gKind },
+      { id: `${pfx}_lc2`, x: startX + 972, y: GROUND_Y - 40, w: 82, h: 27, kind: 'low_ceiling' }
+    );
+    slideZones.push(
+      { id: `${pfx}_sz1`, x: startX + 135, y: GROUND_Y - 26, w: 46, h: 26 },
+      { id: `${pfx}_sz2`, x: startX + 932, y: GROUND_Y - 26, w: 46, h: 26 }
+    );
+    jumpMarkers.push({ id: `${pfx}_jm1`, x: startX + 796, y: GROUND_Y - 22, w: 26, h: 22 });
+    crushers.push({
+      id: `${pfx}_roll1`,
+      x: startX + 595,
+      y: GROUND_Y - 26,
+      w: 26,
+      h: 26,
+      mode: 'rolling',
+      minPos: startX + 555,
+      maxPos: startX + 660,
+      speed: 82,
+    });
+    spikes.push({ id: `${pfx}_sp1`, x: spikeX, y: GROUND_Y - 8, w: 21 });
+    popupSpikes.push({ id: `${pfx}_ps1`, x: startX + 1110, y: GROUND_Y - 8, w: 21, triggerRange: 94, randomChance: 1 });
+    randomTrapZones.push({ minX: startX + 88, maxX: startX + 130, floorY: GROUND_Y, count: 1 });
+    portalTraps.push({ id: `${pfx}_pt1`, x: startX + 735, y: GROUND_Y - 24, randomChance: 0.82 });
+    enemies.push(
+      { id: `${pfx}_e1`, kind: guardKind, x: startX + 695, y: guardY, patrolMinX: startX + 665, patrolMaxX: startX + 740, hp: 2 },
+      { id: `${pfx}_e2`, kind: 'archer', x: startX + 1175, y: GROUND_Y - 22, hp: 1 }
+    );
+    collectibles.push(
+      ...coinLine(`${pfx}_ca`, startX + 183, GROUND_Y - 12, 4),
+      { id: `${pfx}_st1`, kind: 'star', x: startX + 848, y: 130 },
+      ...coinLine(`${pfx}_cb`, startX + 980, GROUND_Y - 12, 4),
+      { id: `${pfx}_ht1`, kind: 'heart', x: startX + 1222, y: GROUND_Y - 28 }
+    );
+  } else if (v === 2) {
+    // Sky Rift Warp Pre-Boss Approach (1260px, Boulder-Safe!)
+    pitX = startX + 356;
+    spikeX = startX + 975;
+    platforms.push(
+      { id: `${pfx}_p1`, x: startX, y: GROUND_Y, w: 320, h: GROUND_H, kind: gKind },
+      { id: `${pfx}_arch`, x: startX + 412, y: 148, w: 290, h: 18, kind: 'solid' },
+      { id: `${pfx}_p2`, x: startX + 746, y: GROUND_Y, w: 514, h: GROUND_H, kind: 'solid' }
+    );
+    portals.push({
+      id: `${pfx}_warp1`,
+      x: startX + 272,
+      y: GROUND_Y - 30,
+      destX: startX + 432,
+      destY: 126,
+      color: 'magenta',
+    });
+    jumpMarkers.push({ id: `${pfx}_jm1`, x: startX + 676, y: 126, w: 26, h: 22 });
+    spikes.push({ id: `${pfx}_sp1`, x: spikeX, y: GROUND_Y - 8, w: 21 });
+    popupSpikes.push(
+      { id: `${pfx}_ps1`, x: startX + 178, y: GROUND_Y - 8, w: 21, triggerRange: 94, randomChance: 1 },
+      { id: `${pfx}_ps2`, x: startX + 1115, y: GROUND_Y - 8, w: 21, triggerRange: 94, randomChance: 1 }
+    );
+    fallingTraps.push({ id: `${pfx}_ft1`, x: startX + 885, y: 26, w: 22, h: 22, floorY: GROUND_Y, triggerRange: 96, randomChance: 0.9 });
+    portalTraps.push({ id: `${pfx}_pt1`, x: startX + 820, y: GROUND_Y - 24, randomChance: 0.82 });
+    enemies.push(
+      { id: `${pfx}_e1`, kind: 'wisp', x: startX + 556, y: 108, patrolMinX: startX + 480, patrolMaxX: startX + 635, hp: 1 },
+      { id: `${pfx}_e2`, kind: 'soldier', x: startX + 1045, y: GROUND_Y - 22, patrolMinX: startX + 1005, patrolMaxX: startX + 1090, hp: 2 },
+      { id: `${pfx}_e3`, kind: dragonKind, x: startX + 1175, y: 124, patrolMinX: startX + 1125, patrolMaxX: startX + 1220, hp: 2 }
+    );
+    collectibles.push(
+      ...coinLine(`${pfx}_ca`, startX + 475, 118, 4),
+      { id: `${pfx}_st1`, kind: 'star', x: startX + 602, y: 106 },
+      { id: `${pfx}_ht1`, kind: 'heart', x: startX + 1222, y: GROUND_Y - 28 }
+    );
+  } else {
+    // Grand Terrace Steps Pre-Boss Approach (1260px)
+    pitX = startX + 762;
+    spikeX = startX + 150;
+    platforms.push(
+      { id: `${pfx}_p1`, x: startX, y: GROUND_Y, w: 260, h: GROUND_H, kind: 'solid' },
+      { id: `${pfx}_t1`, x: startX + 260, y: 160, w: 230, h: 80, kind: gKind },
+      { id: `${pfx}_t2`, x: startX + 490, y: 128, w: 240, h: 112, kind: 'solid' },
+      { id: `${pfx}_p2`, x: startX + 796, y: GROUND_Y, w: 464, h: GROUND_H, kind: gKind }
+    );
+    jumpMarkers.push(
+      { id: `${pfx}_jm1`, x: startX + 226, y: GROUND_Y - 22, w: 26, h: 22, boost: 1.07 },
+      { id: `${pfx}_jm2`, x: startX + 456, y: 138, w: 26, h: 22, boost: 1.07 },
+      { id: `${pfx}_jm3`, x: startX + 704, y: 106, w: 26, h: 22 }
+    );
+    crushers.push({
+      id: `${pfx}_roll1`,
+      x: startX + 945,
+      y: GROUND_Y - 26,
+      w: 26,
+      h: 26,
+      mode: 'rolling',
+      minPos: startX + 910,
+      maxPos: startX + 1015,
+      speed: 82,
+    });
+    spikes.push(
+      { id: `${pfx}_sp1`, x: spikeX, y: GROUND_Y - 8, w: 21 },
+      { id: `${pfx}_sp2`, x: startX + 408, y: 160 - 8, w: 21 }
+    );
+    popupSpikes.push({ id: `${pfx}_ps1`, x: startX + 1110, y: GROUND_Y - 8, w: 21, triggerRange: 94, randomChance: 1 });
+    portalTraps.push({ id: `${pfx}_pt1`, x: startX + 855, y: GROUND_Y - 24, randomChance: 0.82 });
+    enemies.push(
+      { id: `${pfx}_e1`, kind: 'soldier', x: startX + 335, y: 160 - 22, patrolMinX: startX + 295, patrolMaxX: startX + 385, hp: 2 },
+      { id: `${pfx}_e2`, kind: 'archer', x: startX + 610, y: 128 - 22, hp: 1 },
+      { id: `${pfx}_e3`, kind: guardKind, x: startX + 1060, y: guardY, patrolMinX: startX + 1025, patrolMaxX: startX + 1100, hp: 2 },
+      { id: `${pfx}_e4`, kind: dragonKind, x: startX + 1175, y: 124, patrolMinX: startX + 1125, patrolMaxX: startX + 1220, hp: 2 }
+    );
+    collectibles.push(
+      ...coinLine(`${pfx}_ca`, startX + 525, 96, 4),
+      { id: `${pfx}_st1`, kind: 'star', x: startX + 662, y: 88 },
+      { id: `${pfx}_ht1`, kind: 'heart', x: startX + 1222, y: GROUND_Y - 28 }
+    );
+  }
+
+  return {
+    width,
+    subName: 'Boss Approach',
+    pitX,
+    spikeX,
+    platforms,
+    spikes,
+    popupSpikes,
+    fallingTraps,
+    randomTrapZones,
+    jumpMarkers,
+    slideZones,
+    crates,
+    levers,
+    gates,
+    portals,
+    portalTraps,
+    crushers,
+    enemies,
+    collectibles,
+  };
+}
+
+/**
+ * Expands every Chapter into an epic, long multi-environment 3-4 Zone journey where
+ * EVERY prelude environment has its own distinct 3-act extended stage layout (2920px-3100px)
+ * AND the Final Boss Realm is extended with a 1260px Pre-Boss Royal Gauntlet (3000px-3640px total)!
+ */
+function expandStageToMultiEnv(base: StageDefinition): StageDefinition {
+  const envWorlds = pickEnvironmentSequence(base);
+  const totalEnvs = envWorlds.length;
+  const SPACER = 320;
+
+  const platforms: PlatformDef[] = [];
+  const spikes: SpikeDef[] = [];
+  const popupSpikes: PopupSpikeDef[] = [];
+  const fallingTraps: FallingTrapDef[] = [];
+  const randomTrapZones: RandomTrapZoneDef[] = [];
+  const jumpMarkers: JumpMarkerDef[] = [];
+  const slideZones: SlideZoneDef[] = [];
+  const crates: CrateDef[] = [];
+  const levers: LeverDef[] = [];
+  const gates: GateDef[] = [];
   const portals: PortalDef[] = [];
   const portalTraps: PortalTrapDef[] = [];
   const crushers: CrusherDef[] = [];
@@ -1448,165 +2586,63 @@ function expandStageToMultiEnv(base: StageDefinition): StageDefinition {
 
   let cursor = 0;
 
-  // 1. Build Prelude Environments (Env 1 .. Env N-1)
+  // 1. Build Distinct Extended 3-Act Prelude Environments (Env 1 .. Env N-1)
   for (let i = 0; i < totalEnvs - 1; i++) {
     const world = envWorlds[i];
     const startX = cursor;
-    const endX = startX + ENV_W;
-    const nextStartX = endX + SPACER;
     const pfx = `${base.id}_e${i + 1}`;
-    const groundKind = world === 'factory' ? 'ice' : 'solid';
 
-    const pitX = startX + 362;
-    const spikeX = startX + 216;
+    // Pick a GUARANTEED unique archetype for every environment in the same chapter!
+    const pool = base.chaseBoulder ? BOULDER_SAFE_ARCHETYPES : ALL_ARCHETYPES;
+    const archetype = base.chaseBoulder
+      ? pool[(base.index + i) % pool.length]
+      : pool[(base.index * 3 + i * 5) % pool.length];
+
+    const built = buildDistinctEnvironmentBlueprint({
+      archetype,
+      world,
+      startX,
+      pfx,
+      difficulty: base.index,
+      envOrder: i,
+    });
+
+    const endX = startX + built.width;
+    const nextStartX = endX + SPACER;
 
     environments.push({
       id: `${pfx}_zone`,
       index: i,
       world,
-      name: ENV_WORLD_NAMES[world],
+      name: `${ENV_WORLD_NAMES[world]} · ${built.subName}`,
       startX,
       endX,
       spawnX: startX + 32,
       spawnY: GROUND_Y - 18,
-      pitX,
-      spikeX,
+      pitX: built.pitX,
+      spikeX: built.spikeX,
     });
 
-    // Ground layout: solid -> 58px jump pit -> solid -> crumble vanishing floor -> solid to Zone Portal
-    platforms.push(
-      { id: `${pfx}_p1`, x: startX, y: GROUND_Y, w: 338, h: GROUND_H, kind: groundKind },
-      { id: `${pfx}_p2`, x: startX + 396, y: GROUND_Y, w: 280, h: GROUND_H, kind: 'solid' },
-      { id: `${pfx}_pbr`, x: startX + 492, y: 150, w: 112, h: 16, kind: 'bridge' },
-      { id: `${pfx}_pcr`, x: startX + 676, y: GROUND_Y, w: 46, h: 16, kind: 'crumble', crumbleDelay: 0.32 },
-      { id: `${pfx}_p3`, x: startX + 722, y: GROUND_Y, w: 318, h: GROUND_H, kind: groundKind }
-    );
+    platforms.push(...built.platforms);
+    spikes.push(...built.spikes);
+    popupSpikes.push(...built.popupSpikes);
+    fallingTraps.push(...built.fallingTraps);
+    randomTrapZones.push(...built.randomTrapZones);
+    jumpMarkers.push(...built.jumpMarkers);
+    slideZones.push(...built.slideZones);
+    crates.push(...built.crates);
+    levers.push(...built.levers);
+    gates.push(...built.gates);
+    portals.push(...built.portals);
+    portalTraps.push(...built.portalTraps);
+    crushers.push(...built.crushers);
+    enemies.push(...built.enemies);
+    collectibles.push(...built.collectibles);
 
-    jumpMarkers.push(
-      { id: `${pfx}_jm1`, x: startX + 312, y: GROUND_Y - 22, w: 26, h: 22 },
-      { id: `${pfx}_jm2`, x: startX + 458, y: GROUND_Y - 22, w: 26, h: 22, boost: 1.07 }
-    );
-
-    // Spikes & Random Traps
-    spikes.push({ id: `${pfx}_sp1`, x: spikeX, y: GROUND_Y - 8, w: 21 });
-    popupSpikes.push({
-      id: `${pfx}_ps1`,
-      x: startX + 772,
-      y: GROUND_Y - 8,
-      w: 21,
-      triggerRange: 94,
-      randomChance: 1,
-    });
-    fallingTraps.push({
-      id: `${pfx}_ft1`,
-      x: startX + 618,
-      y: 26,
-      w: 22,
-      h: 22,
-      floorY: GROUND_Y,
-      triggerRange: 96,
-      randomChance: 0.85,
-    });
-    randomTrapZones.push({
-      minX: startX + 120,
-      maxX: startX + 190,
-      floorY: GROUND_Y,
-      count: 1,
-    });
-
-    // Mischievous Portal Traps! (Warp to spikes, holes, mid-air w/ fall damage, or Zone Start!)
-    portalTraps.push({
-      id: `${pfx}_pt1`,
-      x: startX + 544,
-      y: GROUND_Y - 24,
-      randomChance: 0.92,
-    });
-    if (i >= 1 || base.index >= 4) {
-      portalTraps.push({
-        id: `${pfx}_pt2`,
-        x: startX + 834,
-        y: GROUND_Y - 24,
-        randomChance: 0.78,
-      });
-    }
-
-    // Realm-specific Crusher
-    if (world === 'factory' || world === 'tower') {
-      crushers.push({
-        id: `${pfx}_cr1`,
-        x: startX + 266,
-        y: 84,
-        w: 34,
-        h: 42,
-        mode: 'stomp',
-        minPos: 70,
-        maxPos: GROUND_Y - 42,
-        speed: 122 + Math.min(28, base.index * 2),
-      });
-    }
-
-    // Castle Military Soldiers, Archers & Elemental Dragons matched to this Environment!
-    const realmDragon =
-      world === 'factory'
-        ? 'ice_dragon'
-        : world === 'sandstorm'
-          ? 'fire_dragon'
-          : world === 'glitchgate'
-            ? 'shadow_dragon'
-            : world === 'tower'
-              ? 'storm_dragon'
-              : 'soldier';
-
-    enemies.push(
-      {
-        id: `${pfx}_sol1`,
-        kind: 'soldier',
-        x: startX + 432,
-        y: GROUND_Y - 22,
-        patrolMinX: startX + 408,
-        patrolMaxX: startX + 480,
-        hp: 2,
-      },
-      {
-        id: `${pfx}_arc1`,
-        kind: 'archer',
-        x: startX + 548,
-        y: 150 - 22,
-        hp: 1,
-      },
-      realmDragon === 'soldier'
-        ? {
-            id: `${pfx}_mon1`,
-            kind: i % 2 === 0 ? 'goblin' : 'soldier',
-            x: startX + 888,
-            y: GROUND_Y - 22,
-            patrolMinX: startX + 855,
-            patrolMaxX: startX + 930,
-            hp: 2,
-          }
-        : {
-            id: `${pfx}_mon1`,
-            kind: realmDragon,
-            x: startX + 892,
-            y: 124,
-            patrolMinX: startX + 845,
-            patrolMaxX: startX + 945,
-            hp: 2,
-          }
-    );
-
-    // Coins, Star & Pre-Portal Healing Heart
-    collectibles.push(
-      ...coinLine(`${pfx}_ca`, startX + 126, 168, 4),
-      { id: `${pfx}_st`, kind: 'star', x: startX + 368, y: 130 },
-      ...coinLine(`${pfx}_cb`, startX + 506, 118, 4),
-      { id: `${pfx}_ht`, kind: 'heart', x: startX + 946, y: 168 }
-    );
-
-    // Gold Zone Transition Portal -> Warps into Next Environment!
+    // Gold Zone Transition Portal at the end of this extended environment -> Next Environment!
     portals.push({
       id: `${pfx}_zone_portal`,
-      x: startX + 988,
+      x: endX - 52,
       y: GROUND_Y - 30,
       destX: nextStartX + 32,
       destY: GROUND_Y - 18,
@@ -1618,26 +2654,52 @@ function expandStageToMultiEnv(base: StageDefinition): StageDefinition {
     cursor = nextStartX;
   }
 
-  // 2. Shift & Append the Handcrafted FINAL ENVIRONMENT (with Chapter's Main Boss Monster!)
-  const shift = cursor;
+  // 2. Extend & Append the Handcrafted FINAL BOSS REALM (+1260px Pre-Boss Royal Gauntlet!)
+  const finalEnvStartX = cursor;
+  const preBoss = buildPreBossApproach({
+    variant: base.index,
+    world: base.world,
+    startX: finalEnvStartX,
+    pfx: `${base.id}_preboss`,
+    difficulty: base.index,
+    boulderSafe: Boolean(base.chaseBoulder),
+  });
+
+  platforms.push(...preBoss.platforms);
+  spikes.push(...preBoss.spikes);
+  popupSpikes.push(...preBoss.popupSpikes);
+  fallingTraps.push(...preBoss.fallingTraps);
+  randomTrapZones.push(...preBoss.randomTrapZones);
+  jumpMarkers.push(...preBoss.jumpMarkers);
+  slideZones.push(...preBoss.slideZones);
+  crates.push(...preBoss.crates);
+  levers.push(...preBoss.levers);
+  gates.push(...preBoss.gates);
+  portals.push(...preBoss.portals);
+  portalTraps.push(...preBoss.portalTraps);
+  crushers.push(...preBoss.crushers);
+  enemies.push(...preBoss.enemies);
+  collectibles.push(...preBoss.collectibles);
+
+  const shift = finalEnvStartX + preBoss.width;
   const finalEndX = shift + base.width;
-  const finalSpikeX = base.spikes.length > 0 ? shift + base.spikes[0].x : shift + 250;
-  const finalPitX = findFirstPitX(base.platforms, shift);
+  const finalSpikeX = preBoss.spikeX;
+  const finalPitX = preBoss.pitX ?? findFirstPitX(base.platforms, shift);
 
   environments.push({
     id: `${base.id}_final_zone`,
     index: totalEnvs - 1,
     world: base.world,
     name: `${ENV_WORLD_NAMES[base.world]} · Boss Realm`,
-    startX: shift,
+    startX: finalEnvStartX,
     endX: finalEndX,
-    spawnX: shift + base.spawn.x,
-    spawnY: base.spawn.y,
+    spawnX: finalEnvStartX + 32,
+    spawnY: GROUND_Y - 18,
     pitX: finalPitX,
     spikeX: finalSpikeX,
   });
 
-  // Add a sneaky Portal Trap in the pre-boss stretch of the Final Environment (safely before boss arena!)
+  // Add a sneaky Portal Trap in the pre-boss stretch of the original Boss Realm (safely before boss arena!)
   const bossLimit = (base.bossArenaStartX ?? base.width - 420) - 90;
   if (bossLimit > 360) {
     portalTraps.push({
@@ -1690,13 +2752,13 @@ function expandStageToMultiEnv(base: StageDefinition): StageDefinition {
 
   return {
     ...base,
-    mechanicTag: `${totalEnvs} Realms · Portal Traps · Boss`,
+    mechanicTag: `${totalEnvs} Epic Realms · Extended · Boss`,
     width: finalEndX,
     spawn: { x: environments[0].spawnX, y: environments[0].spawnY },
     exit: { ...base.exit, x: base.exit.x + shift },
     bossArenaStartX: base.bossArenaStartX !== undefined ? base.bossArenaStartX + shift : undefined,
-    goldTime: base.goldTime + (totalEnvs - 1) * 18,
-    silverTime: base.silverTime + (totalEnvs - 1) * 26,
+    goldTime: base.goldTime + 18 + (totalEnvs - 1) * 52,
+    silverTime: base.silverTime + 26 + (totalEnvs - 1) * 74,
     environments,
     platforms: [...platforms, ...shiftedPlatforms],
     spikes: [...spikes, ...shiftedSpikes],
@@ -1704,10 +2766,10 @@ function expandStageToMultiEnv(base: StageDefinition): StageDefinition {
     fallingTraps: [...fallingTraps, ...shiftedFallingTraps],
     randomTrapZones: [...randomTrapZones, ...shiftedRandomZones],
     jumpMarkers: [...jumpMarkers, ...shiftedJumpMarkers],
-    slideZones: shiftedSlideZones,
-    crates: shiftedCrates,
-    levers: shiftedLevers,
-    gates: shiftedGates,
+    slideZones: [...slideZones, ...shiftedSlideZones],
+    crates: [...crates, ...shiftedCrates],
+    levers: [...levers, ...shiftedLevers],
+    gates: [...gates, ...shiftedGates],
     portals: [...portals, ...shiftedPortals],
     portalTraps: [...portalTraps, ...(base.portalTraps ?? []).map((pt) => ({ ...pt, x: pt.x + shift }))],
     crushers: [...crushers, ...shiftedCrushers],
@@ -1715,7 +2777,7 @@ function expandStageToMultiEnv(base: StageDefinition): StageDefinition {
     collectibles: [...collectibles, ...shiftedCollectibles],
     chickens: shiftedChickens,
     signs: [
-      { id: `${base.id}_sg_env1`, x: 86, y: GROUND_Y - 18, text: `${totalEnvs} REALMS! WATCH PORTAL TRAPS!` },
+      { id: `${base.id}_sg_env1`, x: 86, y: GROUND_Y - 18, text: `${totalEnvs} EPIC REALMS AHEAD!` },
       ...shiftedSigns,
     ],
     turnPads: shiftedTurnPads,
@@ -1733,95 +2795,70 @@ export function getStageByIndex(index: number): StageDefinition {
 }
 
 /**
- * Generates a randomized Endless Remix castle run with soldiers, elemental dragons, Portal Traps & shuffled traps!
+ * Generates a varied, massively extended (2920px-3100px) Endless Remix castle run rotating
+ * through all 8 distinct environment blueprints with shuffled worlds, soldiers, dragons & Portal Traps!
  */
 export function buildEndlessRemixStage(loopIndex: number): StageDefinition {
   const worlds: WorldId[] = ['meadows', 'factory', 'sandstorm', 'glitchgate', 'tower'];
   const world = worlds[loopIndex % worlds.length];
-  const dragonPool = ['fire_dragon', 'ice_dragon', 'storm_dragon', 'shadow_dragon'] as const;
-  const d1 = dragonPool[(loopIndex + Math.floor(Math.random() * 4)) % 4];
-  const d2 = dragonPool[(loopIndex + 2 + Math.floor(Math.random() * 4)) % 4];
+  const archetype = ALL_ARCHETYPES[(loopIndex * 3 + Math.floor(Math.random() * 2)) % ALL_ARCHETYPES.length];
+  const pfx = `end_${loopIndex}`;
+  const built = buildDistinctEnvironmentBlueprint({
+    archetype,
+    world,
+    startX: 0,
+    pfx,
+    difficulty: Math.min(15, 3 + loopIndex * 2),
+    envOrder: loopIndex,
+  });
 
   return {
     id: `endless_${loopIndex}`,
     index: 0,
     world,
     worldCode: `END-${loopIndex + 1}`,
-    name: 'Endless Castle Remix',
-    subtitle: 'Random Traps, Portal Traps & Dragons!',
+    name: `Endless · ${built.subName}`,
+    subtitle: 'Epic Realms, Random Traps & Dragons!',
     storyChapter: `Endless Loop ${loopIndex + 1}`,
     storySpeaker: 'Royal Narrator',
-    storyLine: 'Survive infinite shuffled castle traps, Portal Traps, military soldiers, and elemental dragons!',
-    mechanicTag: 'Portal Traps · Random Shuffle',
-    width: 1760,
+    storyLine: 'Survive infinite extended castle realms packed with soldiers, elemental dragons, and traps!',
+    mechanicTag: `${built.subName} · Extended`,
+    width: built.width,
     height: 240,
     heroSpeed: Math.min(132, 104 + loopIndex * 5),
     spawn: { x: 32, y: GROUND_Y - 18 },
-    exit: { x: 1700, y: GROUND_Y },
-    goldTime: 30,
-    silverTime: 45,
+    exit: { x: built.width - 56, y: GROUND_Y },
+    goldTime: 58,
+    silverTime: 84,
     shuffleTraps: true,
     environments: [
       {
         id: `end_env_${loopIndex}`,
         index: 0,
         world,
-        name: ENV_WORLD_NAMES[world],
+        name: `${ENV_WORLD_NAMES[world]} · ${built.subName}`,
         startX: 0,
-        endX: 1760,
+        endX: built.width,
         spawnX: 32,
         spawnY: GROUND_Y - 18,
-        pitX: 404,
-        spikeX: 565,
+        pitX: built.pitX,
+        spikeX: built.spikeX,
       },
     ],
-    platforms: [
-      { id: 'ep1', x: 0, y: GROUND_Y, w: 380, h: GROUND_H, kind: 'solid' },
-      { id: 'ep2', x: 436, y: GROUND_Y, w: 340, h: GROUND_H, kind: 'solid' },
-      { id: 'ep_cr', x: 776, y: GROUND_Y, w: 46, h: 16, kind: 'crumble', crumbleDelay: 0.28 },
-      { id: 'ep3', x: 822, y: GROUND_Y, w: 420, h: GROUND_H, kind: 'solid' },
-      { id: 'ep4', x: 1298, y: GROUND_Y, w: 462, h: GROUND_H, kind: 'solid' },
-    ],
-    spikes: [{ id: 'esp1', x: 565, y: GROUND_Y - 8, w: 21 }],
-    popupSpikes: [
-      { id: 'eps1', x: 265, y: GROUND_Y - 8, w: 21, triggerRange: 96, randomChance: 1 },
-      { id: 'eps2', x: 1475, y: GROUND_Y - 8, w: 21, triggerRange: 96, randomChance: 1 },
-    ],
-    fallingTraps: [
-      { id: 'eft1', x: 985, y: 26, w: 22, h: 22, floorY: GROUND_Y, triggerRange: 98, randomChance: 1 },
-    ],
-    randomTrapZones: [
-      { minX: 125, maxX: 240, floorY: GROUND_Y, count: 1 },
-      { minX: 850, maxX: 960, floorY: GROUND_Y, count: 1 },
-      { minX: 1335, maxX: 1455, floorY: GROUND_Y, count: 1 },
-    ],
-    jumpMarkers: [
-      { id: 'ejm1', x: 356, y: GROUND_Y - 22, w: 26, h: 22 },
-      { id: 'ejm2', x: 1216, y: GROUND_Y - 22, w: 26, h: 22 },
-    ],
-    crates: [],
-    levers: [],
-    gates: [],
-    portals: [],
-    portalTraps: [
-      { id: 'ept1', x: 645, y: GROUND_Y - 24, randomChance: 0.85 },
-      { id: 'ept2', x: 1395, y: GROUND_Y - 24, randomChance: 0.85 },
-    ],
-    crushers: [
-      { id: 'ecr1', x: 1095, y: 88, w: 36, h: 44, mode: 'stomp', minPos: 74, maxPos: GROUND_Y - 44, speed: 138 + loopIndex * 6 },
-    ],
-    enemies: [
-      { id: 'esol1', kind: 'soldier', x: 495, y: GROUND_Y - 22, patrolMinX: 455, patrolMaxX: 545, hp: 2 },
-      { id: 'edr1', kind: d1, x: 705, y: 122, patrolMinX: 645, patrolMaxX: 755, hp: 2 },
-      { id: 'earc1', kind: 'archer', x: 1190, y: GROUND_Y - 22, hp: 1 },
-      { id: 'edr2', kind: d2, x: 1585, y: 124, patrolMinX: 1515, patrolMaxX: 1650, hp: 2 },
-    ],
-    collectibles: [
-      ...coinLine(`end_${loopIndex}_a`, 150, 168, 4),
-      { id: `es1_${loopIndex}`, kind: 'star', x: 406, y: 132 },
-      ...coinLine(`end_${loopIndex}_b`, 880, 152, 4),
-      { id: `es2_${loopIndex}`, kind: 'star', x: 1268, y: 132 },
-      { id: `eh_${loopIndex}`, kind: 'heart', x: 1345, y: 168 },
-    ],
+    platforms: built.platforms,
+    spikes: built.spikes,
+    popupSpikes: built.popupSpikes,
+    fallingTraps: built.fallingTraps,
+    randomTrapZones: built.randomTrapZones,
+    jumpMarkers: built.jumpMarkers,
+    slideZones: built.slideZones,
+    crates: built.crates,
+    levers: built.levers,
+    gates: built.gates,
+    portals: built.portals,
+    portalTraps: built.portalTraps,
+    crushers: built.crushers,
+    enemies: built.enemies,
+    collectibles: built.collectibles,
   };
 }

@@ -3399,8 +3399,12 @@ export class OneButtonEngine {
     ctx.save();
     ctx.translate(Math.round(-this.camX + shakeX), shakeY);
 
+    const viewMin = this.camX - 96;
+    const viewMax = this.camX + LOGICAL_W + 96;
+
     // Signposts
     for (const sg of this.stage.signs ?? []) {
+      if (sg.x + 24 < viewMin || sg.x - 24 > viewMax) continue;
       ctx.fillStyle = '#161326';
       ctx.fillRect(sg.x + 5, sg.y + 8, 4, 10);
       ctx.fillStyle = '#78350f';
@@ -3428,6 +3432,7 @@ export class OneButtonEngine {
 
     // Jump & Slide markers
     for (const jm of this.stage.jumpMarkers) {
+      if (jm.x + jm.w < viewMin || jm.x > viewMax) continue;
       const pulse = Math.sin(this.time * 7) * 1.5;
       ctx.fillStyle = jm.boost && jm.boost > 1.05 ? '#facc15' : '#4ade80';
       ctx.fillRect(Math.round(jm.x + 8), Math.round(jm.y + jm.h - 4), 14, 3);
@@ -3436,6 +3441,7 @@ export class OneButtonEngine {
     }
 
     for (const sz of this.stage.slideZones ?? []) {
+      if (sz.x + sz.w < viewMin || sz.x > viewMax) continue;
       ctx.fillStyle = '#60a5fa';
       ctx.fillRect(Math.round(sz.x + 12), Math.round(sz.y + sz.h - 3), 18, 3);
     }
@@ -3443,6 +3449,7 @@ export class OneButtonEngine {
     // Platforms (rendered with active Environment's WorldId tileset!)
     for (const p of this.platforms) {
       if (p.crumbleState === 'vanished') continue;
+      if (p.x + p.w < viewMin || p.x > viewMax) continue;
       const crShakeX = p.crumbleState === 'shaking' ? Math.round((Math.random() - 0.5) * 4) : 0;
       const crShakeY = p.crumbleState === 'shaking' ? Math.round((Math.random() - 0.5) * 2) : 0;
       drawPlatformTile(ctx, this.activeWorld, p.x + crShakeX, p.y + crShakeY, p.w, p.h, p.kind);
@@ -3472,6 +3479,7 @@ export class OneButtonEngine {
     // Static Spikes
     const pal = WORLD_PALETTES[this.activeWorld];
     for (const sp of this.stage.spikes) {
+      if (sp.x + sp.w < viewMin || sp.x > viewMax) continue;
       for (let sx = sp.x; sx < sp.x + sp.w; sx += 7) {
         ctx.fillStyle = '#161326';
         ctx.fillRect(sx, sp.y + 4, 7, 4);
@@ -3485,7 +3493,7 @@ export class OneButtonEngine {
 
     // Surprise Popup Spikes
     for (const ps of this.popupSpikes) {
-      if (!ps.armed) continue;
+      if (!ps.armed || ps.x + ps.w < viewMin || ps.x > viewMax) continue;
       ctx.fillStyle = '#161326';
       ctx.fillRect(ps.x, ps.y + 6, ps.w, 3);
       ctx.fillStyle = ps.state === 'warning' ? '#facc15' : '#94a3b8';
@@ -3512,13 +3520,13 @@ export class OneButtonEngine {
 
     // Falling Ceiling Ambush Traps
     for (const ft of this.fallingTraps) {
-      if (!ft.armed) continue;
+      if (!ft.armed || ft.x + ft.w < viewMin || ft.x > viewMax) continue;
       drawFallingTrap(ctx, ft.x, ft.y, ft.w, ft.h, ft.state, this.time);
     }
 
     // Switches & Gates & Levers & Portals & Crates
     for (const c of this.crates) {
-      if (c.switchX !== undefined) {
+      if (c.switchX !== undefined && c.switchX + 20 >= viewMin && c.switchX <= viewMax) {
         ctx.fillStyle = '#161326';
         ctx.fillRect(c.switchX, c.y + c.h - 4, 20, 4);
         ctx.fillStyle = c.switchTriggered ? '#4ade80' : '#ef4444';
@@ -3527,7 +3535,7 @@ export class OneButtonEngine {
     }
 
     for (const g of this.gates) {
-      if (g.openProgress >= 1) continue;
+      if (g.openProgress >= 1 || g.x + 12 < viewMin || g.x > viewMax) continue;
       ctx.fillStyle = '#161326';
       ctx.fillRect(Math.round(g.x), Math.round(g.y), 12, Math.round(g.h));
       ctx.fillStyle = '#475569';
@@ -3539,6 +3547,7 @@ export class OneButtonEngine {
     }
 
     for (const l of this.levers) {
+      if (l.x + 16 < viewMin || l.x > viewMax) continue;
       ctx.fillStyle = '#161326';
       ctx.fillRect(l.x, l.y + 12, 14, 6);
       ctx.fillStyle = l.decoy ? '#475569' : '#64748b';
@@ -3552,19 +3561,22 @@ export class OneButtonEngine {
 
     for (const pt of this.portals) {
       const isHighlighted = this.activeCandidate.targetId === pt.id;
-      drawPortal(ctx, pt.x, pt.y, pt.color, this.time, isHighlighted, pt.decoy, pt.isZonePortal);
-      if (!pt.decoy && !pt.isZonePortal) {
+      if (pt.x + 28 >= viewMin && pt.x - 16 <= viewMax) {
+        drawPortal(ctx, pt.x, pt.y, pt.color, this.time, isHighlighted, pt.decoy, pt.isZonePortal);
+      }
+      if (!pt.decoy && !pt.isZonePortal && pt.destX + 24 >= viewMin && pt.destX - 24 <= viewMax) {
         drawPortal(ctx, pt.destX - 4, pt.destY - 8, pt.color, this.time + 1.2, false, false, false);
       }
     }
 
     // Mischievous Portal Traps (crimson-purple crackling ambush rifts!)
     for (const trap of this.portalTraps) {
-      if (!trap.armed) continue;
+      if (!trap.armed || trap.x + 28 < viewMin || trap.x - 16 > viewMax) continue;
       drawPortalTrap(ctx, trap.x, trap.y, this.time, trap.cooldown);
     }
 
     for (const c of this.crates) {
+      if (c.x + c.w < viewMin || c.x > viewMax) continue;
       drawCrate(ctx, c.x, c.y, this.activeCandidate.targetId === c.id, c.decoy);
     }
 
@@ -3572,6 +3584,7 @@ export class OneButtonEngine {
     const frozen = this.freezeTimer > 0;
     for (const cr of this.crushers) {
       if (this.stage.isBossStage && this.getBossHp() > 5) continue;
+      if (cr.x + cr.w < viewMin || cr.x > viewMax) continue;
       const rx = Math.round(cr.x);
       const ry = Math.round(cr.y);
       if (cr.mode === 'stomp') {
@@ -3614,9 +3627,12 @@ export class OneButtonEngine {
 
     // Collectibles & Chickens
     for (const c of this.collectibles) {
-      if (!c.collected) drawCollectible(ctx, c.kind, c.x, c.y, this.time);
+      if (!c.collected && c.x + 18 >= viewMin && c.x - 18 <= viewMax) {
+        drawCollectible(ctx, c.kind, c.x, c.y, this.time);
+      }
     }
     for (const ch of this.chickens) {
+      if (ch.x + 20 < viewMin || ch.x - 20 > viewMax) continue;
       drawChickenNpc(ctx, ch.x, ch.y, this.time, ch.excitedTimer > 0);
     }
 
